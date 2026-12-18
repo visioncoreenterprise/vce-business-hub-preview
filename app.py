@@ -156,7 +156,7 @@ elif page=="Vendor Bank":
             a,b=st.columns(2)
             with a:
                 name=st.text_input("Company name (fictional)")
-                trade=st.selectbox("Trade",["General contractor","Electrical","Plumbing","HVAC","Flooring","Painting","Other"])
+                trade=st.selectbox("Trade",["Electrician","Plumber","Roofer","Flooring","Drywall","Painter","Demolition","Kitchen","Home Inspector","Title & Settlement","General Contractor","Insurance","Cleaning","Appliances","Landscaping","Windows & Doors","HVAC","Bathroom","Archetictural Designer","Carpenter","Handyman","Waterproofing","Gutters","Deck & Fence","Structural Engineer","Junk Removal","Attorney","Oil Tank","Mold","Pest Control","Photography","Staging","Other"])
                 contact=st.text_input("Demo contact name")
                 specialty=st.text_input("Specialty")
                 phone=st.text_input("Demo phone")
@@ -219,9 +219,26 @@ elif page=="Vendor Bank":
             st.caption("No demo invoices recorded.")
         st.caption("Use Invoices to register payments. No money transfers.")
     with sourcing:
-        st.subheader("Trade sourcing tracker")
-        st.caption("Demo sourcing list. Actual workbook records remain private.")
-        st.data_editor([{"Priority":"HIGH","Category":c,"What to ask for":"","Contacts collected":sum(v["Trade"]==c for v in vendors)} for c in ["Electrical","Plumbing","HVAC","Flooring","Painting","General contractor"]],num_rows="dynamic",hide_index=True,key="demo_sourcing")
+        st.subheader("Trade sourcing")
+        st.caption("32 trade requirements from the VCE workbook. Private contact counts are not published.")
+        requirements=[["HIGH","Electrician","Licensed electrical work"],["HIGH","Plumber","Licensed plumbing work"],["HIGH","Roofer","Roof repairs / replacement"],["HIGH","Flooring","LVP / hardwood / tile labor"],["HIGH","Drywall","Hang, finish, patch"],["HIGH","Painter","Interior / exterior"],["HIGH","Demolition","Demo and hauling"],["HIGH","Kitchen","Kitchen cabinets…"],["HIGH","Home Inspector","General home inspection"],["HIGH","Title & Settlement","Closing and escrow"],["HIGH","General Contractor","General Contractor"],["HIGH","Insurance","Vacant renovation property"],["HIGH","Cleaning","Post-renovation deep clean"],["HIGH","Appliances","Appliances"],["HIGH","Landscaping","Yard cleanup"],["MEDIUM","Windows & Doors","Install / replace"],["MEDIUM","HVAC","Installation, maintenance"],["MEDIUM","Bathroom","Tile and shower work"],["MEDIUM","Archetictural Designer","Floor Planning and Design"],["MEDIUM","Carpenter","Trim, doors, framing"],["MEDIUM","Handyman","Punch list"],["MEDIUM","Waterproofing","Basement leaks"],["MEDIUM","Gutters","Install and repair"],["MEDIUM","Deck & Fence","Outdoor work"],["AS NEEDED","Structural Engineer","Structural concerns"],["AS NEEDED","Junk Removal","Junk Removal & Demo"],["AS NEEDED","Attorney","Contract review"],["AS NEEDED","Oil Tank","Oil tank services"],["AS NEEDED","Mold","Remediation"],["AS NEEDED","Pest Control","Termite treatment"],["AS NEEDED","Photography","Listing photos"],["AS NEEDED","Staging","Sale presentation"]]
+        filters=st.columns([2,1])
+        query=filters[0].text_input("Find a trade",placeholder="Search trade or service")
+        priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"])
+        matches=[r for r in requirements if (priority=="All" or r[0]==priority) and query.casefold() in (r[1]+" "+r[2]).casefold()]
+        st.caption(f"{len(matches)} of {len(requirements)} trade requirements")
+        for level in ["HIGH","MEDIUM","AS NEEDED"]:
+            group=[r for r in matches if r[0]==level]
+            if not group:
+                continue
+            st.markdown("#### "+level.title()+" priority")
+            for offset in range(0,len(group),3):
+                for col,(_,trade,scope) in zip(st.columns(3),group[offset:offset+3]):
+                    with col:
+                        with st.container(border=True):
+                            st.markdown("**"+trade+"**")
+                            st.caption(scope)
+                            st.caption("Private contact count unavailable")
     with transfer:
         import csv
         import io
