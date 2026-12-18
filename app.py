@@ -140,21 +140,21 @@ elif page=="Tasks":
         task["done"]=st.checkbox(task["name"]+" · "+task["due"],value=task["done"],key=f"demo_task_{i}")
     st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
 elif page=="Vendor Bank":
-    st.title("Vendor Bank")
-    st.caption("Central vendor directory • Demo workspace — fictional information only")
     vendors=st.session_state.setdefault("demo_vendors",json.loads(Path(__file__).with_name("demo_vendors.json").read_text()))
-    a,b,c,d=st.columns(4)
-    a.metric("Total vendors",len(vendors))
-    b.metric("Active",sum(v["Status"]=="Active" for v in vendors))
-    c.metric("Preferred",sum(v["Status"]=="Preferred" for v in vendors))
-    d.metric("Outstanding invoices",sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[])))
     sections=["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"]
     requested_section=st.query_params.get("vendor_section","Directory")
     if requested_section not in sections:
         requested_section="Directory"
     def remember_vendor_section():
-        st.query_params["vendor_section"]=st.session_state["vendor_section_nav"]
-    section=st.radio("Vendor workspace",sections,index=sections.index(requested_section),key="vendor_section_nav",on_change=remember_vendor_section,horizontal=True,label_visibility="collapsed")
+        st.query_params["vendor_section"]=st.session_state["vendor_section_nav"] or "Directory"
+    active=sum(v["Status"]=="Active" for v in vendors)
+    preferred=sum(v["Status"]=="Preferred" for v in vendors)
+    outstanding=sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[]))
+    st.markdown(f'<div style="background:linear-gradient(110deg,#10233f,#285b83);border-radius:12px;padding:14px 20px;color:white;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><div style="font-size:11px;letter-spacing:1.4px;color:#bcd5ed">SUPPLIER MANAGEMENT</div><div style="font-size:24px;font-weight:750">Vendor Bank</div></div><div style="display:flex;flex-wrap:wrap;gap:22px"><div><b style="font-size:20px">{len(vendors)}</b><div style="font-size:11px;color:#d5e4f3">Vendors</div></div><div><b style="font-size:20px">{active}</b><div style="font-size:11px;color:#d5e4f3">Active</div></div><div><b style="font-size:20px">{preferred}</b><div style="font-size:11px;color:#d5e4f3">Preferred</div></div><div><b style="font-size:20px">{outstanding}</b><div style="font-size:11px;color:#d5e4f3">Open invoices</div></div></div></div>',unsafe_allow_html=True)
+    section=st.segmented_control("Vendor workspace",sections,default=requested_section,key="vendor_section_nav",on_change=remember_vendor_section,label_visibility="collapsed",selection_mode="single")
+    if section is None:
+        section=requested_section
+
     if section=="Directory":
         q=st.text_input("Search vendors",placeholder="Company or trade")
         status_filter=st.selectbox("Filter status",["All"]+sorted(set(["Active","Preferred","Inactive","Blacklisted"]+[v["Status"] for v in vendors])))
@@ -238,17 +238,16 @@ elif page=="Vendor Bank":
             st.caption("No demo invoices recorded.")
         st.caption("Use Invoices to register payments. No money transfers.")
     if section=="Trades to Find":
-        st.subheader("Trade sourcing")
-        st.caption("32 trade requirements from the VCE workbook. Counts reflect imported demo vendors.")
         requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
-        filters=st.columns([2,1])
-        query=filters[0].text_input("Find a trade",placeholder="Search trade or service")
-        priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"])
-        matches=[r for r in requirements if (priority=="All" or r[0]==priority) and query.casefold() in (r[1]+" "+r[2]).casefold()]
-        st.caption(f"{len(matches)} of {len(requirements)} trade requirements")
         selected=st.query_params.get("trade")
         if selected not in [r[1] for r in requirements]:
             selected=None
+        matches=requirements
+        if not selected:
+            filters=st.columns([3,1])
+            query=filters[0].text_input("Find a trade",placeholder="Search 32 trades…",label_visibility="collapsed")
+            priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"],label_visibility="collapsed")
+            matches=[r for r in requirements if (priority=="All" or r[0]==priority) and query.casefold() in (r[1]+" "+r[2]).casefold()]
         if selected:
             if st.button("← All trades",key="close_trade"):
                 st.query_params.pop("trade",None)
