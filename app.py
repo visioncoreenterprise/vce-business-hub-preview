@@ -71,8 +71,8 @@ if page=="Overview":
             with st.container(border=True):
                 st.subheader("Action center")
                 for label in ["Approvals","Upcoming deadlines","Outstanding invoices"]:
-                    st.write(label+"  ·  —")
-                st.caption("Live alerts not connected.")
+                    st.write(label+"  ·  "+(str(sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[]))) if label=="Outstanding invoices" else "—"))
+                st.caption("Invoice count reflects demo records only.")
         if "Investor overview" in widgets:
             with st.container(border=True):
                 st.subheader("Investor overview")
@@ -121,6 +121,50 @@ elif page=="Tasks":
     for i,task in enumerate(tasks):
         task["done"]=st.checkbox(task["name"]+" · "+task["due"],value=task["done"],key=f"demo_task_{i}")
     st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
+elif page=="Vendor Bank":
+    st.title("Vendor Bank")
+    st.info("Demo only. Do not enter real contact, tax or banking information.")
+    vendors=st.session_state.setdefault("demo_vendors",[])
+    with st.form("demo_vendor",clear_on_submit=True):
+        name=st.text_input("Fictional company name")
+        trade=st.selectbox("Trade",["General contractor","Electrical","Plumbing","HVAC","Flooring","Painting","Other"])
+        status=st.selectbox("Status",["Active","Preferred","Inactive"])
+        if st.form_submit_button("Add vendor") and name.strip():
+            vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status})
+    if vendors:
+        st.dataframe(vendors,hide_index=True,use_container_width=True)
+elif page=="Bidding":
+    st.title("Bid comparison")
+    st.caption("Demo comparison only. No invitations or contracts are sent.")
+    bids=st.data_editor([{"Vendor":"Demo A","Price":0.0,"Days":0},{"Vendor":"Demo B","Price":0.0,"Days":0}],num_rows="dynamic",hide_index=True,key="demo_bids",column_config={"Price":st.column_config.NumberColumn(min_value=0.0),"Days":st.column_config.NumberColumn(min_value=0)})
+    valid=[b for b in bids if b.get("Vendor") and b.get("Price") and b["Price"]>0]
+    if valid:
+        best=min(valid,key=lambda b:b["Price"])
+        st.metric("Lowest submitted price",f"${best['Price']:,.2f}")
+        st.write("Lowest price vendor:",best["Vendor"])
+        st.caption("Price alone does not determine the best bid.")
+elif page=="Invoices":
+    st.title("Invoice register")
+    st.info("Fictional invoices only. No payments are initiated.")
+    invoices=st.session_state.setdefault("demo_invoices",[])
+    with st.form("demo_invoice",clear_on_submit=True):
+        vendor=st.text_input("Demo vendor")
+        number=st.text_input("Invoice reference")
+        amount=st.number_input("Invoice amount ($)",min_value=0.0)
+        paid=st.number_input("Amount paid ($)",min_value=0.0)
+        if st.form_submit_button("Record invoice"):
+            if not vendor.strip() or not number.strip() or amount<=0 or paid>amount:
+                st.warning("Enter a vendor, reference and valid amounts.")
+            elif any(i["Vendor"].casefold()==vendor.strip().casefold() and i["Reference"].casefold()==number.strip().casefold() for i in invoices):
+                st.warning("Duplicate invoice reference for this vendor.")
+            else:
+                invoices.append({"Vendor":vendor.strip(),"Reference":number.strip(),"Amount":amount,"Paid":paid,"Outstanding":amount-paid})
+    a,b,c=st.columns(3)
+    a.metric("Invoiced",f"${sum(i['Amount'] for i in invoices):,.2f}")
+    b.metric("Paid",f"${sum(i['Paid'] for i in invoices):,.2f}")
+    c.metric("Outstanding",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
+    if invoices:
+        st.dataframe(invoices,hide_index=True,use_container_width=True)
 elif page=="Partners":
     st.title("Partners & company contacts")
     st.write(profile["company"])
