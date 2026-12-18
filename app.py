@@ -148,7 +148,13 @@ elif page=="Vendor Bank":
         status_filter=st.selectbox("Filter status",["All"]+sorted(set(["Active","Preferred","Inactive","Blacklisted"]+[v["Status"] for v in vendors])))
         matches=[v for v in vendors if q.lower() in (v["Vendor"]+" "+v["Trade"]).lower() and (status_filter=="All" or v["Status"]==status_filter)]
         if matches:
-            st.dataframe(matches,hide_index=True,use_container_width=True)
+            selection=st.dataframe(matches,hide_index=True,use_container_width=True,on_select="rerun",selection_mode="single-row",key="vendor_directory_selection")
+            if selection.selection.rows:
+                vendor=matches[selection.selection.rows[0]]
+                with st.container(border=True):
+                    st.subheader(vendor["Vendor"])
+                    for field in ["Trade","Specialty","Phone","Email Address","Website","Location / Showroom","Free Estimate?","Licensed In","Quoted Price ($)","Status","Source","Who Contacted?","Notes"]:
+                        st.write(field+":",vendor.get(field) or "Not recorded")
         else:
             st.caption("No matching vendors. Use Add vendor to create a demo record.")
     with add:
@@ -258,19 +264,21 @@ elif page=="Vendor Bank":
                         else:
                             vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"Active","Contact":contact,"Quoted Price ($)":quote})
                             st.rerun()
-        for level in ["HIGH","MEDIUM","AS NEEDED"]:
-            group=[r for r in matches if r[0]==level]
-            if not group:
-                continue
-            st.markdown("#### "+level.title()+" priority")
-            for offset in range(0,len(group),3):
-                for col,(_,trade,scope) in zip(st.columns(3),group[offset:offset+3]):
-                    with col:
-                        with st.container(border=True):
-                            if st.button(trade,key="trade_open_"+trade,use_container_width=True):
-                                st.session_state["selected_trade"]=trade
-                            st.caption(scope)
-                            st.caption(f"{sum(v['Trade']==trade for v in vendors)} demo contacts")
+        else:
+            for level in ["HIGH","MEDIUM","AS NEEDED"]:
+                group=[r for r in matches if r[0]==level]
+                if not group:
+                    continue
+                st.markdown("#### "+level.title()+" priority")
+                for offset in range(0,len(group),3):
+                    for col,(_,trade,scope) in zip(st.columns(3),group[offset:offset+3]):
+                        with col:
+                            with st.container(border=True):
+                                if st.button(trade,key="trade_open_"+trade,use_container_width=True):
+                                    st.session_state["selected_trade"]=trade
+                                    st.rerun()
+                                st.caption(scope)
+                                st.caption(f"{sum(v['Trade']==trade for v in vendors)} demo contacts")
     with transfer:
         import csv
         import io
