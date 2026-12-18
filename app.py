@@ -291,6 +291,7 @@ elif page=="Vendor Bank":
                                     v["Quick Note"]=note.strip()
                                     st.session_state.setdefault("saved_vendor_notes",{})[str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])]=note.strip()
                                     st.toast("Quick note saved for this session")
+                                    st.rerun()
                             with st.expander("More details"):
                                 with st.form(note_key+"_profile"):
                                     fields=["Specialty","Location / Showroom","Website","Phone","Email Address","Company / Individual","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]
@@ -417,7 +418,16 @@ elif page=="AI Assistant":
                     st.caption("No matching notes yet.")
                 for v in group:
                     with st.container(border=True):
-                        st.markdown("**"+escape(v["Vendor"])+"** · "+escape(v["Trade"]))
+                        vendor_id=str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
+                        with st.expander(v["Vendor"]+" · "+v["Trade"]):
+                            for field in ["Specialty","Company / Individual","Location / Showroom","Website","Licensed In","Quoted Price ($)","Rating","Quick Note","Notes"]:
+                                st.write(field+":",v.get(field) or "Not recorded")
+                            with st.form("ai_note_"+vendor_id):
+                                revised=st.text_input("Quick note",value=v.get("Quick Note",""),max_chars=180)
+                                if st.form_submit_button("Save note"):
+                                    v["Quick Note"]=revised.strip()
+                                    st.session_state.setdefault("saved_vendor_notes",{})[vendor_id]=revised.strip()
+                                    st.rerun()
                         note=v.get("Quick Note") or v.get("Notes")
                         if note:
                             st.caption(note)
