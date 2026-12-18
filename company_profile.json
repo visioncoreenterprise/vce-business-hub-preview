@@ -1,0 +1,21 @@
+{
+  "company": "Vision Core Enterprise LLC",
+  "website": "https://visioncoreenterprise.com/",
+  "phone": "+15715389691",
+  "email": "info@visioncoreenterprise.com",
+  "source": "https://visioncoreenterprise.com/",
+  "partners": [
+    {
+      "name": "Alpha Reality Team",
+      "website": "https://alpharealtyteam.homes"
+    },
+    {
+      "name": "Architecture Designing",
+      "website": "https://oztanstudio.com"
+    },
+    {
+      "name": "Washington Capital Partners",
+      "website": "https://www.wcp.loans"
+    }
+  ]
+}
