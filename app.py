@@ -268,6 +268,7 @@ elif page=="Vendor Bank":
                             name=escape(v["Vendor"])
                             initials=escape("".join(w[0].upper() for w in v["Vendor"].split()[:2] if w))
                             category=escape(str(v.get("Trade") or selected))
+                            vendor_type=escape(str(v.get("Company / Individual") or "Unspecified"))
                             specialty=escape(str(v.get("Specialty") or selected))
                             status=escape(str(v.get("Status") or "New"))
                             raw_phone=str(v.get("Phone") or "").strip()
@@ -276,9 +277,9 @@ elif page=="Vendor Bank":
                             phone_link=f'<a href="tel:{escape(dial,quote=True)}" style="color:#164e80;font-weight:700;text-decoration:none">{escape(raw_phone)}</a>' if len(dial)>=7 else '<span style="color:#64748b">Not recorded</span>'
                             from urllib.parse import quote as urlquote
                             email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="color:#164e80;font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
-                            st.markdown(f'<div style="display:flex;gap:10px;align-items:center"><div style="background:#17385e;color:white;border-radius:8px;width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;font-size:13px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:750;font-size:17px;line-height:1.25;overflow-wrap:anywhere">{name}</div><div style="margin-top:4px;font-size:12px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> · {specialty}</div></div><div style="font-size:11px;border:1px solid #9eb3c8;border-radius:12px;padding:2px 7px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:10px;padding-top:8px;display:grid;grid-template-columns:18px minmax(0,1fr);gap:5px 8px;align-items:center;font-size:14px"><span>☎</span><span>{phone_link}</span><span>✉</span><span>{email_link}</span></div>',unsafe_allow_html=True)
-                            with st.expander("View full vendor profile"):
-                                for field in ["Company / Individual","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
+                            st.markdown(f'<div style="display:flex;gap:8px;align-items:center"><div style="background:#17385e;color:white;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;line-height:1.2;overflow-wrap:anywhere">{name}</div><div style="margin-top:3px;font-size:11px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> &nbsp;·&nbsp; <span style="font-weight:650">{vendor_type}</span></div></div><div style="font-size:10px;border:1px solid #9eb3c8;border-radius:10px;padding:1px 6px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px"><span>☎ &nbsp;{phone_link}</span><span style="min-width:0;overflow-wrap:anywhere">✉ &nbsp;{email_link}</span></div>',unsafe_allow_html=True)
+                            with st.expander("More details"):
+                                for field in ["Specialty","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
                                     st.write(field+":",v.get(field) or "Not recorded")
             if not filtered:
                 st.caption("No matching vendors.")
