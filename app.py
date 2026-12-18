@@ -278,6 +278,13 @@ elif page=="Vendor Bank":
                             from urllib.parse import quote as urlquote
                             email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="color:#164e80;font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
                             st.markdown(f'<div style="display:flex;gap:8px;align-items:center"><div style="background:#17385e;color:white;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;line-height:1.2;overflow-wrap:anywhere">{name}</div><div style="margin-top:3px;font-size:11px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> &nbsp;·&nbsp; <span style="font-weight:650">{vendor_type}</span></div></div><div style="font-size:10px;border:1px solid #9eb3c8;border-radius:10px;padding:1px 6px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px"><span>☎ &nbsp;{phone_link}</span><span style="min-width:0;overflow-wrap:anywhere">✉ &nbsp;{email_link}</span></div>',unsafe_allow_html=True)
+                            note_key="quick_note_"+str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
+                            with st.form(note_key+"_form"):
+                                note_col,save_col=st.columns([4,1],vertical_alignment="bottom")
+                                note=note_col.text_input("Quick note",value=v.get("Quick Note",""),placeholder="Affordable, reliable…",max_chars=180,key=note_key)
+                                if save_col.form_submit_button("Save"):
+                                    v["Quick Note"]=note.strip()
+                                    st.toast("Quick note saved for this session")
                             with st.expander("More details"):
                                 for field in ["Specialty","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
                                     st.write(field+":",v.get(field) or "Not recorded")
@@ -356,6 +363,52 @@ elif page=="Invoices":
     c.metric("Outstanding",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
     if invoices:
         st.dataframe(invoices,hide_index=True,use_container_width=True)
+elif page=="AI Assistant":
+    import re
+    st.title("VCE AI Assistant")
+    st.caption("Vendor recommendations • searches workbook categories and saved notes; no external AI service required.")
+    vendors=st.session_state.setdefault("demo_vendors",json.loads(Path(__file__).with_name("demo_vendors.json").read_text()))
+    question=st.text_input("Ask about your vendors",placeholder="Give me affordable electricians")
+    if question.strip():
+        words=set(re.findall(r"[a-z]+",question.casefold()))
+        def tokens(value):
+            return {w.rstrip("s") for w in re.findall(r"[a-z]+",str(value).casefold())}
+        q=tokens(question)
+        categories=sorted({v["Trade"] for v in vendors})
+        matched=[c for c in categories if tokens(c) & q]
+        if not matched:
+            st.info("Include a trade category, such as electrician, plumber or flooring.")
+        else:
+            candidates=[v for v in vendors if v["Trade"] in matched]
+            affordable=bool(words & {"affordable","cheap","budget","inexpensive","economical"})
+            criteria={"affordable","cheap","budget","inexpensive","economical","reasonable","competitive","low cost"} if affordable else set()
+            criteria.update(words & {"reliable","responsive","licensed","preferred","fast","quality"})
+            def priority(v):
+                note=(str(v.get("Quick Note",""))+" "+str(v.get("Notes",""))).casefold()
+                if affordable and re.search(r"\b(not affordable|unaffordable|expensive|overpriced|not cheap)\b",note):
+                    return False
+                return any(re.search(r"\b"+re.escape(c)+r"\b",note) for c in criteria)
+            primary=[v for v in candidates if priority(v)]
+            secondary=[v for v in candidates if not priority(v)]
+            for label,group in [("Priority matches",primary),("Other vendors in this trade",secondary)]:
+                st.subheader(label)
+                if not group:
+                    st.caption("No matching notes yet.")
+                for v in group:
+                    with st.container(border=True):
+                        st.markdown("**"+escape(v["Vendor"])+"** · "+escape(v["Trade"]))
+                        note=v.get("Quick Note") or v.get("Notes")
+                        if note:
+                            st.caption(note)
+                        phone=str(v.get("Phone") or "")
+                        dial="".join(c for c in phone if c in "0123456789+")
+                        if len(dial)>=7:
+                            st.markdown(f'<a href="tel:{escape(dial,quote=True)}">{escape(phone)}</a>',unsafe_allow_html=True)
+                        email=str(v.get("Email Address") or "")
+                        if "@" in email and not any(c.isspace() for c in email):
+                            from urllib.parse import quote
+                            st.markdown(f'<a href="mailto:{quote(email,safe="@.+-_")}">{escape(email)}</a>',unsafe_allow_html=True)
+            st.caption("Priority is based on recorded notes, not independently verified pricing.")
 elif page=="Partners":
     st.title("Partners & company contacts")
     st.write(profile["company"])
