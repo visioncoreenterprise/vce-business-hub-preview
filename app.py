@@ -47,6 +47,16 @@ h1,h2,h3 {{color:{fg};}}
 .hero-grid small {{color:#c6d8ef;display:block;}}
 .hero-grid strong {{font-size:25px;}}
 @media(max-width:800px) {{.hero-grid {{grid-template-columns:repeat(2,1fr);}}}}
+
+/* Explicit foreground colors override inherited markdown colors inside controls. */
+[data-testid="stMain"] button[kind="primary"],[data-testid="stMain"] button[kind="primaryFormSubmit"],
+[data-testid="stMain"] button[kind="primary"] *,[data-testid="stMain"] button[kind="primaryFormSubmit"] * {{color:#ffffff!important;}}
+[data-testid="stMain"] button[kind="secondary"],[data-testid="stMain"] button[kind="secondaryFormSubmit"],
+[data-testid="stMain"] button[kind="secondary"] *,[data-testid="stMain"] button[kind="secondaryFormSubmit"] * {{color:{fg}!important;}}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p {{color:{"#b8c8dc" if dark else "#526477"}!important;}}
+[data-testid="stMain"] [data-testid="stMetricLabel"] *,[data-testid="stMain"] [data-testid="stMetricValue"] *,[data-testid="stMain"] [data-testid="stExpander"] summary * {{color:{fg}!important;}}
+[data-testid="stMain"] [data-baseweb="input"] input::placeholder,[data-testid="stMain"] textarea::placeholder {{color:{"#aebed0" if dark else "#596b80"}!important;opacity:1;}}
+[data-testid="stMain"] a:not([role="button"]) {{color:{"#93c5fd" if dark else "#174e82"};}}
 </style>""",unsafe_allow_html=True)
 top,tools=st.columns([3,2])
 with top:
@@ -262,9 +272,9 @@ elif page=="Vendor Bank":
                             raw_phone=str(v.get("Phone") or "").strip()
                             raw_email=str(v.get("Email Address") or "").strip()
                             dial="".join(c for c in raw_phone if c in "0123456789+")
-                            phone_link=f'<a href="tel:{escape(dial,quote=True)}" style="color:#164e80;font-weight:700;text-decoration:none">{escape(raw_phone)}</a>' if len(dial)>=7 else '<span style="color:#64748b">Not recorded</span>'
+                            phone_link=f'<a href="tel:{escape(dial,quote=True)}" style="font-weight:700;text-decoration:none">{escape(raw_phone)}</a>' if len(dial)>=7 else '<span style="color:#64748b">Not recorded</span>'
                             from urllib.parse import quote as urlquote
-                            email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="color:#164e80;font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
+                            email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
                             st.markdown(f'<div style="display:flex;gap:8px;align-items:center"><div style="background:#17385e;color:white;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;line-height:1.2;overflow-wrap:anywhere">{name} <span title="{rating}/5" style="font-size:13px;color:#b77913;white-space:nowrap">{stars}</span></div><div style="margin-top:3px;font-size:11px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> &nbsp;·&nbsp; <span style="font-weight:650">{vendor_type}</span></div></div><div style="font-size:10px;border:1px solid #9eb3c8;border-radius:10px;padding:1px 6px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px"><span>☎ &nbsp;{phone_link}</span><span style="min-width:0;overflow-wrap:anywhere">✉ &nbsp;{email_link}</span></div>',unsafe_allow_html=True)
                             note_key="quick_note_"+str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
                             with st.form(note_key+"_form"):
@@ -305,7 +315,7 @@ elif page=="Vendor Bank":
                             st.rerun()
         else:
             trade_icons={"Electrician":":material/electrical_services:","Plumber":":material/plumbing:","Roofer":":material/roofing:","Flooring":":material/grid_on:","Drywall":":material/wallpaper:","Painter":":material/format_paint:","Demolition":":material/construction:","Kitchen":":material/kitchen:","Home Inspector":":material/fact_check:","Title & Settlement":":material/description:","General Contractor":":material/engineering:","Insurance":":material/verified_user:","Cleaning":":material/cleaning_services:","Appliances":":material/local_laundry_service:","Landscaping":":material/yard:","Windows & Doors":":material/window:","HVAC":":material/air:","Bathroom":":material/bathtub:","Archetictural Designer":":material/architecture:","Carpenter":":material/handyman:","Handyman":":material/build:","Waterproofing":":material/water_drop:","Gutters":":material/water:","Deck & Fence":":material/fence:","Structural Engineer":":material/engineering:","Junk Removal":":material/delete:","Attorney":":material/gavel:","Oil Tank":":material/propane_tank:","Mold":":material/science:","Pest Control":":material/pest_control:","Photography":":material/photo_camera:","Staging":":material/chair:"}
-            st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:.45rem}.st-key-trade_catalog button{min-height:88px!important;border-radius:12px!important;background:linear-gradient(145deg,#ffffff,#edf4fc)!important;color:#17385e!important;border:1px solid #d4e1ef!important;box-shadow:0 2px 5px #10233f0b;transition:all .15s}.st-key-trade_catalog button:hover{border-color:#3978b6!important;box-shadow:0 4px 12px #17385e22}.st-key-trade_catalog button p{font-weight:650;font-size:13px;white-space:pre-line;text-align:center}.st-key-trade_catalog button [data-testid="stIconMaterial"]{font-size:26px!important;color:#245b8c!important}.st-key-trade_catalog button>div{flex-direction:column!important;gap:4px!important}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{gap:.6rem}</style>',unsafe_allow_html=True)
+            st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:.45rem}.st-key-trade_catalog button{min-height:88px!important;border-radius:12px!important;background:linear-gradient(145deg,#ffffff,#edf4fc)!important;color:#17385e!important;border:1px solid #d4e1ef!important;box-shadow:0 2px 5px #10233f0b;transition:all .15s}.st-key-trade_catalog button:hover{border-color:#3978b6!important;box-shadow:0 4px 12px #17385e22}.st-key-trade_catalog button p{color:#17385e!important;font-weight:650;font-size:13px;white-space:pre-line;text-align:center}.st-key-trade_catalog button [data-testid="stIconMaterial"]{font-size:26px!important;color:#245b8c!important}.st-key-trade_catalog button>div{flex-direction:column!important;gap:4px!important}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{gap:.6rem}</style>',unsafe_allow_html=True)
             with st.container(key="trade_catalog"):
                 group=sorted(matches,key=lambda r:r[1].casefold())
                 for offset in range(0,len(group),4):
