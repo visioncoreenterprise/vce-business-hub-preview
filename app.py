@@ -306,19 +306,20 @@ elif page=="Vendor Bank":
                             vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"New","Phone":contact,"Quoted Price ($)":quote})
                             st.rerun()
         else:
-            st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:0.35rem}.st-key-trade_catalog button{min-height:36px!important;padding:5px 10px!important;text-align:left;justify-content:flex-start;border-radius:7px!important}.st-key-trade_catalog button p{font-weight:650;font-size:14px}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{align-items:center;gap:0.6rem}</style>',unsafe_allow_html=True)
+            trade_icons={"Electrician":":material/electrical_services:","Plumber":":material/plumbing:","Roofer":":material/roofing:","Flooring":":material/grid_on:","Drywall":":material/wallpaper:","Painter":":material/format_paint:","Demolition":":material/construction:","Kitchen":":material/kitchen:","Home Inspector":":material/fact_check:","Title & Settlement":":material/description:","General Contractor":":material/engineering:","Insurance":":material/verified_user:","Cleaning":":material/cleaning_services:","Appliances":":material/local_laundry_service:","Landscaping":":material/yard:","Windows & Doors":":material/window:","HVAC":":material/air:","Bathroom":":material/bathtub:","Archetictural Designer":":material/architecture:","Carpenter":":material/handyman:","Handyman":":material/build:","Waterproofing":":material/water_drop:","Gutters":":material/water:","Deck & Fence":":material/fence:","Structural Engineer":":material/engineering:","Junk Removal":":material/delete:","Attorney":":material/gavel:","Oil Tank":":material/propane_tank:","Mold":":material/science:","Pest Control":":material/pest_control:","Photography":":material/photo_camera:","Staging":":material/chair:"}
+            st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:.45rem}.st-key-trade_catalog button{min-height:88px!important;border-radius:12px!important;background:linear-gradient(145deg,#ffffff,#edf4fc)!important;color:#17385e!important;border:1px solid #d4e1ef!important;box-shadow:0 2px 5px #10233f0b;transition:all .15s}.st-key-trade_catalog button:hover{border-color:#3978b6!important;box-shadow:0 4px 12px #17385e22}.st-key-trade_catalog button p{font-weight:650;font-size:13px;white-space:pre-line;text-align:center}.st-key-trade_catalog button [data-testid="stIconMaterial"]{font-size:26px!important;color:#245b8c!important}.st-key-trade_catalog button>div{flex-direction:column!important;gap:4px!important}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{gap:.6rem}</style>',unsafe_allow_html=True)
             with st.container(key="trade_catalog"):
                 for level in ["HIGH","MEDIUM","AS NEEDED"]:
                     group=[r for r in matches if r[0]==level]
                     if not group:
                         continue
                     color={"HIGH":"#b45309","MEDIUM":"#2563a0","AS NEEDED":"#64748b"}[level]
-                    st.markdown(f'<div style="border-bottom:1px solid #94a3b855;padding:9px 0 5px;margin-top:10px;display:flex;align-items:center;gap:8px"><span style="background:{color};width:7px;height:7px;border-radius:50%"></span><b style="font-size:13px;letter-spacing:.7px">{level}</b><span style="font-size:11px;opacity:.7">{len(group)} trades</span></div>',unsafe_allow_html=True)
-                    for offset in range(0,len(group),2):
-                        for col,(_,trade,scope) in zip(st.columns(2),group[offset:offset+2]):
+                    st.markdown(f'<div style="padding:8px 0 4px;display:flex;align-items:center;gap:8px"><span style="background:{color};width:7px;height:7px;border-radius:50%"></span><b style="font-size:12px;letter-spacing:.7px">{level} PRIORITY</b><span style="font-size:11px;opacity:.7">{len(group)} trades</span></div>',unsafe_allow_html=True)
+                    for offset in range(0,len(group),4):
+                        for col,(_,trade,scope) in zip(st.columns(4),group[offset:offset+4]):
                             with col:
                                 count=sum(v["Trade"].strip().casefold()==trade.strip().casefold() for v in vendors)
-                                if st.button(f"{trade}   ·   {count} vendors   →",key="trade_open_"+trade,use_container_width=True,help=scope):
+                                if st.button(f"{trade}  ·  {count}",icon=trade_icons.get(trade,":material/handyman:"),key="trade_open_"+trade,use_container_width=True,help=scope):
                                     st.query_params["trade"]=trade
                                     st.rerun()
                 if not matches:
