@@ -166,15 +166,22 @@ elif page=="Vendor Bank":
     if "vendor_section" not in st.query_params:
         section=None
     if section is None:
-        st.markdown('<style>.st-key-vendor_home button{min-height:142px!important;border-radius:14px!important;background:linear-gradient(145deg,#fff,#e5eef8)!important;border:1px solid #c6d8eb!important;box-shadow:0 3px 9px #10233f12}.st-key-vendor_home button *{color:#17385e!important}.st-key-vendor_home button p{font-size:17px!important;font-weight:750}.st-key-vendor_home button>div{flex-direction:column!important;gap:12px!important}.st-key-vendor_home button [data-testid="stIconMaterial"]{font-size:36px!important}.st-key-vendor_home button:hover{border-color:#3978b6!important;box-shadow:0 5px 14px #17385e25}</style>',unsafe_allow_html=True)
+        descriptions={"Vendors":"32 trade categories","Add vendor":"Register new vendors","Vendor profile":"Manage vendor details","Compliance":"Licenses & documents","Invoices & payments":"Financial management"}
+        st.markdown('<style>.st-key-vendor_home [data-testid="stVerticalBlockBorderWrapper"]{background:linear-gradient(145deg,#ffffff,#edf4fc)!important;border:1px solid #d4e1ef!important;border-radius:16px!important;box-shadow:0 3px 12px #10233f0c}.st-key-vendor_home button{min-height:36px!important;border:0!important;background:transparent!important}.st-key-vendor_home button *{color:#17385e!important;font-weight:750!important;font-size:17px!important}.st-key-vendor_home [data-testid="stVerticalBlock"]{gap:.2rem}</style>',unsafe_allow_html=True)
         with st.container(key="vendor_home"):
             for offset in range(0,len(sections),3):
                 for col,label in zip(st.columns(3),sections[offset:offset+3]):
                     with col:
-                        if st.button(label,icon=menu_icons[label],key="vendor_home_"+label,use_container_width=True):
-                            st.query_params["vendor_section"]=label
-                            st.query_params.pop("trade",None)
-                            st.rerun()
+                        with st.container(border=True):
+                            glyph=menu_icons[label].replace(":material/","").rstrip(":")
+                            paths={"groups":"<circle cx=\"12\" cy=\"7\" r=\"3\"/><path d=\"M5 21v-3a7 7 0 0 1 14 0v3M3 9a3 3 0 0 0 0 6m18-6a3 3 0 0 1 0 6\"/>","person_add":"<circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M2 21v-3a7 7 0 0 1 14 0v3m4-14v8m-4-4h8\"/>","contact_page":"<rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/><circle cx=\"12\" cy=\"9\" r=\"3\"/><path d=\"M7 18a5 5 0 0 1 10 0\"/>","verified_user":"<path d=\"M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6zM8 12l3 3 5-6\"/>","receipt_long":"<path d=\"M5 3h14v18l-3-2-4 2-4-2-3 2zM8 7h8M8 11h8M8 15h5\"/>"}
+                            art=paths[glyph]
+                            st.markdown(f'<div style="display:flex;justify-content:center;padding:14px 0 4px"><div style="background:#dceafa;border-radius:16px;width:64px;height:64px;display:grid;place-items:center"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#3978b6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{art}</svg></div></div>',unsafe_allow_html=True)
+                            if st.button(label,key="vendor_home_"+label,use_container_width=True):
+                                st.query_params["vendor_section"]=label
+                                st.query_params.pop("trade",None)
+                                st.rerun()
+                            st.markdown(f'<div style="text-align:center;color:#526477;font-size:13px;padding:0 0 14px">{descriptions[label]}</div>',unsafe_allow_html=True)
     else:
         if st.button("← Vendor Bank",key="vendor_home_back"):
             st.query_params.pop("vendor_section",None)
