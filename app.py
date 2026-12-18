@@ -161,9 +161,25 @@ elif page=="Vendor Bank":
     preferred=sum(v["Status"]=="Preferred" for v in vendors)
     outstanding=sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[]))
     st.markdown(f'<div style="background:linear-gradient(110deg,#10233f,#285b83);border-radius:12px;padding:14px 20px;color:white;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><div style="font-size:11px;letter-spacing:1.4px;color:#bcd5ed">SUPPLIER MANAGEMENT</div><div style="font-size:24px;font-weight:750">Vendor Bank</div></div><div style="display:flex;flex-wrap:wrap;gap:22px"><div><b style="font-size:20px">{len(vendors)}</b><div style="font-size:11px;color:#d5e4f3">Vendors</div></div><div><b style="font-size:20px">{active}</b><div style="font-size:11px;color:#d5e4f3">Active</div></div><div><b style="font-size:20px">{preferred}</b><div style="font-size:11px;color:#d5e4f3">Preferred</div></div><div><b style="font-size:20px">{outstanding}</b><div style="font-size:11px;color:#d5e4f3">Open invoices</div></div></div></div>',unsafe_allow_html=True)
-    section=st.segmented_control("Vendor workspace",sections,default=requested_section,key="vendor_section_nav",on_change=remember_vendor_section,label_visibility="collapsed",selection_mode="single")
+    section=requested_section
+    menu_icons={"Vendors":":material/groups:","Add vendor":":material/person_add:","Vendor profile":":material/contact_page:","Compliance":":material/verified_user:","Invoices & payments":":material/receipt_long:"}
+    if "vendor_section" not in st.query_params:
+        section=None
     if section is None:
-        section=requested_section
+        st.markdown('<style>.st-key-vendor_home button{min-height:142px!important;border-radius:14px!important;background:linear-gradient(145deg,#fff,#e5eef8)!important;border:1px solid #c6d8eb!important;box-shadow:0 3px 9px #10233f12}.st-key-vendor_home button *{color:#17385e!important}.st-key-vendor_home button p{font-size:17px!important;font-weight:750}.st-key-vendor_home button>div{flex-direction:column!important;gap:12px!important}.st-key-vendor_home button [data-testid="stIconMaterial"]{font-size:36px!important}.st-key-vendor_home button:hover{border-color:#3978b6!important;box-shadow:0 5px 14px #17385e25}</style>',unsafe_allow_html=True)
+        with st.container(key="vendor_home"):
+            for offset in range(0,len(sections),3):
+                for col,label in zip(st.columns(3),sections[offset:offset+3]):
+                    with col:
+                        if st.button(label,icon=menu_icons[label],key="vendor_home_"+label,use_container_width=True):
+                            st.query_params["vendor_section"]=label
+                            st.query_params.pop("trade",None)
+                            st.rerun()
+    else:
+        if st.button("← Vendor Bank",key="vendor_home_back"):
+            st.query_params.pop("vendor_section",None)
+            st.query_params.pop("trade",None)
+            st.rerun()
 
     if section=="Add vendor":
         with st.form("demo_vendor",clear_on_submit=True):
