@@ -246,7 +246,7 @@ elif page=="Vendor Bank":
             priority_text=escape(requirement[0] if requirement else "")
             st.markdown(f'<div style="background:linear-gradient(115deg,#10233f,#285b83);padding:24px 30px;border-radius:16px;color:white"><div style="font-size:12px;letter-spacing:2px;color:#c3d9ef">VENDOR BANK / TRADE DIRECTORY</div><div style="font-size:32px;font-weight:700;margin:8px 0">{escape(selected)}</div><div style="color:#dce9f6">{scope}</div><div style="margin-top:18px;font-size:14px">{priority_text} PRIORITY &nbsp; • &nbsp; {len(linked)} VENDORS</div></div>',unsafe_allow_html=True)
             search=st.text_input("Search this trade",placeholder="Name, specialty, phone or location",key="trade_vendor_search_"+selected)
-            filtered=[v for v in linked if search.casefold() in " ".join(str(v.get(k,"")) for k in ["Vendor","Specialty","Phone","Location / Showroom"]).casefold()]
+            filtered=[v for v in linked if search.casefold() in " ".join(str(v.get(k,"")) for k in ["Vendor","Specialty","Phone","Email Address","Location / Showroom"]).casefold()]
             st.caption(f"{len(filtered)} matching vendors")
             for offset in range(0,len(filtered),2):
                 for col,v in zip(st.columns(2),filtered[offset:offset+2]):
@@ -254,13 +254,18 @@ elif page=="Vendor Bank":
                         with st.container(border=True):
                             name=escape(v["Vendor"])
                             initials=escape("".join(w[0].upper() for w in v["Vendor"].split()[:2] if w))
+                            category=escape(str(v.get("Trade") or selected))
                             specialty=escape(str(v.get("Specialty") or selected))
                             status=escape(str(v.get("Status") or "New"))
-                            phone=escape(str(v.get("Phone") or "Not recorded"))
-                            location=escape(str(v.get("Location / Showroom") or "Not recorded"))
-                            st.markdown(f'<div style="display:flex;gap:14px;align-items:center"><div style="background:#dce9f6;color:#17385e;border-radius:12px;padding:13px;font-weight:700">{initials}</div><div style="flex:1"><div style="font-weight:700;font-size:18px">{name}</div><div style="font-size:13px;opacity:.75">{specialty}</div></div><div style="font-size:12px;border:1px solid #9eb3c8;border-radius:20px;padding:4px 10px">{status}</div></div><div style="margin-top:18px;font-size:14px">☎ &nbsp;{phone}</div><div style="margin-top:8px;font-size:13px;opacity:.8">⌖ &nbsp;{location}</div>',unsafe_allow_html=True)
+                            raw_phone=str(v.get("Phone") or "").strip()
+                            raw_email=str(v.get("Email Address") or "").strip()
+                            dial="".join(c for c in raw_phone if c in "0123456789+")
+                            phone_link=f'<a href="tel:{escape(dial,quote=True)}" style="color:#164e80;font-weight:700;text-decoration:none">{escape(raw_phone)}</a>' if len(dial)>=7 else '<span style="color:#64748b">Not recorded</span>'
+                            from urllib.parse import quote as urlquote
+                            email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="color:#164e80;font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
+                            st.markdown(f'<div style="display:flex;gap:14px;align-items:center"><div style="background:#17385e;color:white;border-radius:12px;padding:15px;font-size:20px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:23px;line-height:1.25;overflow-wrap:anywhere">{name}</div><div style="margin-top:8px"><span style="background:#dbeafe;color:#174675;border-radius:6px;padding:5px 10px;font-size:13px;font-weight:800">{category.upper()}</span></div></div><div style="font-size:12px;border:1px solid #9eb3c8;border-radius:20px;padding:4px 10px">{status}</div></div><div style="font-size:13px;margin:12px 0;opacity:.8">{specialty}</div><div style="background:#f0f6fc;border:1px solid #d7e5f3;border-radius:10px;padding:13px 16px;margin-top:16px"><div style="font-size:10px;letter-spacing:1.5px;color:#526b83;font-weight:700">PHONE · TAP TO CALL</div><div style="font-size:21px;margin-top:4px">{phone_link}</div></div><div style="background:#f0f6fc;border:1px solid #d7e5f3;border-radius:10px;padding:13px 16px;margin-top:8px;margin-bottom:8px"><div style="font-size:10px;letter-spacing:1.5px;color:#526b83;font-weight:700">EMAIL · TAP TO COMPOSE</div><div style="font-size:16px;margin-top:4px">{email_link}</div></div>',unsafe_allow_html=True)
                             with st.expander("View full vendor profile"):
-                                for field in ["Company / Individual","Email Address","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
+                                for field in ["Company / Individual","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
                                     st.write(field+":",v.get(field) or "Not recorded")
             if not filtered:
                 st.caption("No matching vendors.")
