@@ -142,7 +142,7 @@ elif page=="Vendor Bank":
     b.metric("Active",sum(v["Status"]=="Active" for v in vendors))
     c.metric("Preferred",sum(v["Status"]=="Preferred" for v in vendors))
     d.metric("Outstanding invoices",sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[])))
-    directory,add,details,compliance,payments=st.tabs(["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments"])
+    directory,add,details,compliance,payments, sourcing, transfer=st.tabs(["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"])
     with directory:
         q=st.text_input("Search vendors",placeholder="Company or trade")
         status_filter=st.selectbox("Filter status",["All","Active","Preferred","Inactive","Blacklisted"])
@@ -158,17 +158,27 @@ elif page=="Vendor Bank":
                 name=st.text_input("Company name (fictional)")
                 trade=st.selectbox("Trade",["General contractor","Electrical","Plumbing","HVAC","Flooring","Painting","Other"])
                 contact=st.text_input("Demo contact name")
+                specialty=st.text_input("Specialty")
+                phone=st.text_input("Demo phone")
+                kind=st.selectbox("Company / Individual",["","Company","Individual"])
+                email=st.text_input("Demo email")
+                website=st.text_input("Website")
             with b:
                 status=st.selectbox("Status",["Active","Preferred","Inactive","Blacklisted"])
                 area=st.text_input("Service area")
                 notes=st.text_area("Internal notes")
+                estimate=st.selectbox("Free Estimate?",["","Yes","No"])
+                licensed=st.text_input("Licensed In")
+                quote=st.text_input("Quoted Price ($) — blank if unverified")
+                source=st.text_input("Source")
+                contacted=st.text_input("Who Contacted?")
             if st.form_submit_button("Add vendor",type="primary"):
                 if not name.strip():
                     st.warning("Enter a company name.")
                 elif any(v["Vendor"].casefold()==name.strip().casefold() for v in vendors):
                     st.warning("Vendor already exists.")
                 else:
-                    vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status,"Contact":contact,"Service area":area,"Notes":notes})
+                    vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status,"Contact":contact,"Service area":area,"Notes":notes,"Specialty":specialty,"Phone":phone,"Company / Individual":kind,"Email Address":email,"Website":website,"Free Estimate?":estimate,"Licensed In":licensed,"Quoted Price ($)":quote,"Source":source,"Who Contacted?":contacted})
                     st.rerun()
     with details:
         if vendors:
@@ -208,6 +218,23 @@ elif page=="Vendor Bank":
         else:
             st.caption("No demo invoices recorded.")
         st.caption("Use Invoices to register payments. No money transfers.")
+    with sourcing:
+        st.subheader("Trade sourcing tracker")
+        st.caption("Demo sourcing list. Actual workbook records remain private.")
+        st.data_editor([{"Priority":"HIGH","Category":c,"What to ask for":"","Contacts collected":sum(v["Trade"]==c for v in vendors)} for c in ["Electrical","Plumbing","HVAC","Flooring","Painting","General contractor"]],num_rows="dynamic",hide_index=True,key="demo_sourcing")
+    with transfer:
+        import csv
+        import io
+        st.caption("Export fictional session records using the original workbook column names. Real workbook import is reserved for the authenticated workspace.")
+        headers=["No.","Category","Specialty","Contact/Company Name","Phone","Company / Individual","Email Address","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Status","Source","Who Contacted?","Notes"]
+        out=io.StringIO()
+        writer=csv.DictWriter(out,fieldnames=headers)
+        writer.writeheader()
+        for n,v in enumerate(vendors,1):
+            row={h:v.get(h,"") for h in headers}
+            row.update({"No.":n,"Category":v["Trade"],"Contact/Company Name":v["Vendor"],"Location / Showroom":v.get("Service area","")})
+            writer.writerow({k:("'"+str(val) if str(val).startswith(("=","+","-","@","\\t","\\r")) else val) for k,val in row.items()})
+        st.download_button("Download Excel-compatible CSV",out.getvalue(),file_name="demo_vendor_bank.csv",mime="text/csv")
 elif page=="Bidding":
     st.title("Bid comparison")
     st.caption("Demo comparison only. No invitations or contracts are sent.")
