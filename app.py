@@ -286,8 +286,17 @@ elif page=="Vendor Bank":
                                     v["Quick Note"]=note.strip()
                                     st.toast("Quick note saved for this session")
                             with st.expander("More details"):
-                                for field in ["Specialty","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
-                                    st.write(field+":",v.get(field) or "Not recorded")
+                                with st.form(note_key+"_profile"):
+                                    fields=["Specialty","Location / Showroom","Website","Phone","Email Address","Company / Individual","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]
+                                    edits={}
+                                    for i in range(0,len(fields),2):
+                                        for field_col,field in zip(st.columns(2),fields[i:i+2]):
+                                            edits[field]=field_col.text_input(field,value=str(v.get(field) or ""),key=note_key+"_edit_"+field)
+                                    if st.form_submit_button("Save profile",type="primary"):
+                                        v.update(edits)
+                                        v["Service area"]=edits["Location / Showroom"]
+                                        st.toast("Vendor profile updated for this session")
+                                        st.rerun()
             if not filtered:
                 st.caption("No matching vendors.")
             with st.expander("＋ Add vendor to "+selected):
