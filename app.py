@@ -6,11 +6,16 @@ import streamlit as st
 st.set_page_config(page_title="VCE | Business Hub", layout="wide", initial_sidebar_state="expanded")
 profile=json.loads(Path(__file__).with_name("company_profile.json").read_text())
 pages=["Overview","Projects","Deal Calculator","Cost Center","Finance","Banking","Investors","Vendor Bank","Bidding","Invoices","Communications","Tasks","Calendar","Documents","Partners","AI Assistant","Automations","Settings"]
+requested_page=st.query_params.get("page","Overview")
+if requested_page not in pages:
+    requested_page="Overview"
+def remember_page():
+    st.query_params["page"]=st.session_state["workspace_nav"]
 with st.sidebar:
     st.markdown("## VCE")
     st.caption("BUSINESS HUB")
     icons=dict(zip(pages,["▦","🏠","🧮","🛠","💵","🏦","👥","🚚","⚖","🧾","✉","☑","📅","📁","🤝","✦","⚙","⚙"]))
-    page=st.radio("Workspace",pages,format_func=lambda p:icons[p]+"  "+p,label_visibility="collapsed")
+    page=st.radio("Workspace",pages,index=pages.index(requested_page),key="workspace_nav",on_change=remember_page,format_func=lambda p:icons[p]+"  "+p,label_visibility="collapsed")
     st.divider()
     dark=st.toggle("Dark appearance")
     st.link_button("Company website",profile["website"])
@@ -143,8 +148,14 @@ elif page=="Vendor Bank":
     b.metric("Active",sum(v["Status"]=="Active" for v in vendors))
     c.metric("Preferred",sum(v["Status"]=="Preferred" for v in vendors))
     d.metric("Outstanding invoices",sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[])))
-    directory,add,details,compliance,payments, sourcing, transfer=st.tabs(["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"])
-    with directory:
+    sections=["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"]
+    requested_section=st.query_params.get("vendor_section","Directory")
+    if requested_section not in sections:
+        requested_section="Directory"
+    def remember_vendor_section():
+        st.query_params["vendor_section"]=st.session_state["vendor_section_nav"]
+    section=st.radio("Vendor workspace",sections,index=sections.index(requested_section),key="vendor_section_nav",on_change=remember_vendor_section,horizontal=True,label_visibility="collapsed")
+    if section=="Directory":
         q=st.text_input("Search vendors",placeholder="Company or trade")
         status_filter=st.selectbox("Filter status",["All"]+sorted(set(["Active","Preferred","Inactive","Blacklisted"]+[v["Status"] for v in vendors])))
         matches=[v for v in vendors if q.lower() in (v["Vendor"]+" "+v["Trade"]).lower() and (status_filter=="All" or v["Status"]==status_filter)]
@@ -158,7 +169,7 @@ elif page=="Vendor Bank":
                         st.write(field+":",vendor.get(field) or "Not recorded")
         else:
             st.caption("No matching vendors. Use Add vendor to create a demo record.")
-    with add:
+    if section=="Add vendor":
         with st.form("demo_vendor",clear_on_submit=True):
             a,b=st.columns(2)
             with a:
@@ -187,7 +198,7 @@ elif page=="Vendor Bank":
                 else:
                     vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status,"Contact":contact,"Service area":area,"Notes":notes,"Specialty":specialty,"Phone":phone,"Company / Individual":kind,"Email Address":email,"Website":website,"Free Estimate?":estimate,"Licensed In":licensed,"Quoted Price ($)":quote,"Source":source,"Who Contacted?":contacted})
                     st.rerun()
-    with details:
+    if section=="Vendor profile":
         if vendors:
             idx=st.selectbox("Select vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"])
             v=vendors[idx]
@@ -204,7 +215,7 @@ elif page=="Vendor Bank":
             st.write("Service area:",v.get("Service area",""))
         else:
             st.caption("Add a vendor to view its profile.")
-    with compliance:
+    if section=="Compliance":
         if vendors:
             idx=st.selectbox("Vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"],key="compliance_vendor")
             v=vendors[idx]
@@ -218,7 +229,7 @@ elif page=="Vendor Bank":
         else:
             st.caption("Add a vendor to track compliance.")
         st.caption("Secure document storage, banking details and expiration alerts are not connected.")
-    with payments:
+    if section=="Invoices & payments":
         invoices=st.session_state.get("demo_invoices",[])
         st.metric("Outstanding balance",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
         if invoices:
@@ -226,7 +237,7 @@ elif page=="Vendor Bank":
         else:
             st.caption("No demo invoices recorded.")
         st.caption("Use Invoices to register payments. No money transfers.")
-    with sourcing:
+    if section=="Trades to Find":
         st.subheader("Trade sourcing")
         st.caption("32 trade requirements from the VCE workbook. Counts reflect imported demo vendors.")
         requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
@@ -235,10 +246,12 @@ elif page=="Vendor Bank":
         priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"])
         matches=[r for r in requirements if (priority=="All" or r[0]==priority) and query.casefold() in (r[1]+" "+r[2]).casefold()]
         st.caption(f"{len(matches)} of {len(requirements)} trade requirements")
-        selected=st.session_state.get("selected_trade")
+        selected=st.query_params.get("trade")
+        if selected not in [r[1] for r in requirements]:
+            selected=None
         if selected:
             if st.button("← All trades",key="close_trade"):
-                st.session_state.pop("selected_trade",None)
+                st.query_params.pop("trade",None)
                 st.rerun()
             requirement=next((r for r in requirements if r[1]==selected),None)
             linked=[v for v in vendors if v["Trade"].strip().casefold()==selected.strip().casefold()]
@@ -293,11 +306,11 @@ elif page=="Vendor Bank":
                         with col:
                             with st.container(border=True):
                                 if st.button(trade,key="trade_open_"+trade,use_container_width=True):
-                                    st.session_state["selected_trade"]=trade
+                                    st.query_params["trade"]=trade
                                     st.rerun()
                                 st.caption(scope)
                                 st.caption(f"{sum(v['Trade']==trade for v in vendors)} demo contacts")
-    with transfer:
+    if section=="Import & Export":
         import csv
         import io
         st.caption("Export fictional session records using the original workbook column names. Imported workbook demo records are included.")
