@@ -266,6 +266,11 @@ elif page=="Vendor Bank":
                     with col:
                         with st.container(border=True):
                             name=escape(v["Vendor"])
+                            try:
+                                rating=max(0,min(5,int(float(v.get("Rating") or 0))))
+                            except (ValueError,TypeError):
+                                rating=0
+                            stars="★"*rating+"☆"*(5-rating)
                             initials=escape("".join(w[0].upper() for w in v["Vendor"].split()[:2] if w))
                             category=escape(str(v.get("Trade") or selected))
                             vendor_type=escape(str(v.get("Company / Individual") or "Unspecified"))
@@ -277,7 +282,7 @@ elif page=="Vendor Bank":
                             phone_link=f'<a href="tel:{escape(dial,quote=True)}" style="color:#164e80;font-weight:700;text-decoration:none">{escape(raw_phone)}</a>' if len(dial)>=7 else '<span style="color:#64748b">Not recorded</span>'
                             from urllib.parse import quote as urlquote
                             email_link=f'<a href="mailto:{urlquote(raw_email,safe="@.+-_")}" style="color:#164e80;font-weight:600;text-decoration:none;overflow-wrap:anywhere">{escape(raw_email)}</a>' if "@" in raw_email and not any(c.isspace() for c in raw_email) else '<span style="color:#64748b">Not recorded</span>'
-                            st.markdown(f'<div style="display:flex;gap:8px;align-items:center"><div style="background:#17385e;color:white;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;line-height:1.2;overflow-wrap:anywhere">{name}</div><div style="margin-top:3px;font-size:11px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> &nbsp;·&nbsp; <span style="font-weight:650">{vendor_type}</span></div></div><div style="font-size:10px;border:1px solid #9eb3c8;border-radius:10px;padding:1px 6px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px"><span>☎ &nbsp;{phone_link}</span><span style="min-width:0;overflow-wrap:anywhere">✉ &nbsp;{email_link}</span></div>',unsafe_allow_html=True)
+                            st.markdown(f'<div style="display:flex;gap:8px;align-items:center"><div style="background:#17385e;color:white;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;font-size:11px;font-weight:700">{initials}</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px;line-height:1.2;overflow-wrap:anywhere">{name} <span title="{rating}/5" style="font-size:13px;color:#b77913;white-space:nowrap">{stars}</span></div><div style="margin-top:3px;font-size:11px"><span style="color:#2563a0;font-weight:800">{category.upper()}</span> &nbsp;·&nbsp; <span style="font-weight:650">{vendor_type}</span></div></div><div style="font-size:10px;border:1px solid #9eb3c8;border-radius:10px;padding:1px 6px">{status}</div></div><div style="border-top:1px solid #9eb3c844;margin-top:6px;padding-top:5px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px"><span>☎ &nbsp;{phone_link}</span><span style="min-width:0;overflow-wrap:anywhere">✉ &nbsp;{email_link}</span></div>',unsafe_allow_html=True)
                             note_key="quick_note_"+str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
                             with st.form(note_key+"_form"):
                                 note_col,save_col=st.columns([4,1],vertical_alignment="bottom")
@@ -289,6 +294,7 @@ elif page=="Vendor Bank":
                                 with st.form(note_key+"_profile"):
                                     fields=["Specialty","Location / Showroom","Website","Phone","Email Address","Company / Individual","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]
                                     edits={}
+                                    edits["Rating"]=st.select_slider("Vendor rating",options=[0,1,2,3,4,5],value=rating,format_func=lambda n: "Not rated" if n==0 else "★"*n+"☆"*(5-n),key=note_key+"_rating")
                                     for i in range(0,len(fields),2):
                                         for field_col,field in zip(st.columns(2),fields[i:i+2]):
                                             edits[field]=field_col.text_input(field,value=str(v.get(field) or ""),key=note_key+"_edit_"+field)
