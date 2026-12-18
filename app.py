@@ -58,8 +58,8 @@ if page=="Overview":
             with st.container(border=True):
                 st.subheader("Project portfolio")
                 for col,name in zip(st.columns(3),["Acquisition","Renovation","Sale"]):
-                    col.metric(name,"—")
-                st.caption("Project pipeline integration pending.")
+                    col.metric(name,sum(p["Stage"]==name for p in st.session_state.get("demo_projects",[])))
+                st.caption("Demo project counts • Session only")
         if "Cash flow" in widgets:
             with st.container(border=True):
                 st.subheader("Cash flow")
@@ -82,6 +82,45 @@ if page=="Overview":
             with st.container(border=True):
                 st.subheader("Executive briefing")
                 st.caption("Business insights will appear when authorized data and AI are connected.")
+elif page=="Projects":
+    st.title("Project portfolio")
+    st.info("Demo workspace: use fictional information only. Records last for this browser session.")
+    records=st.session_state.setdefault("demo_projects",[])
+    with st.form("new_demo_project",clear_on_submit=True):
+        name=st.text_input("Demo project name")
+        stage=st.selectbox("Stage",["Acquisition","Renovation","Sale","Closed"])
+        budget=st.number_input("Renovation budget ($)",min_value=0.0,step=1000.0)
+        if st.form_submit_button("Add demo project"):
+            if name.strip():
+                records.append({"Project":name.strip(),"Stage":stage,"Budget":budget})
+            else:
+                st.warning("Enter a project name.")
+    if records:
+        st.dataframe(records,use_container_width=True,hide_index=True)
+        index=st.selectbox("Update project",range(len(records)),format_func=lambda i:records[i]["Project"])
+        stage=st.selectbox("New stage",["Acquisition","Renovation","Sale","Closed"],key="update_stage")
+        if st.button("Update stage"):
+            records[index]["Stage"]=stage
+            st.rerun()
+elif page=="Cost Center":
+    st.title("Renovation cost estimator")
+    st.caption("Demo estimate • Not connected to the private Cost Center.")
+    rows=st.data_editor([{"Item":"Flooring","Quantity":0.0,"Unit cost":0.0},{"Item":"Painting","Quantity":0.0,"Unit cost":0.0}],num_rows="dynamic",hide_index=True,key="demo_cost_rows",column_config={"Quantity":st.column_config.NumberColumn(min_value=0.0),"Unit cost":st.column_config.NumberColumn(min_value=0.0)})
+    subtotal=sum(max(0,float(row.get("Quantity") or 0))*max(0,float(row.get("Unit cost") or 0)) for row in rows)
+    contingency=st.number_input("Contingency (%)",0.0,100.0,10.0)
+    st.metric("Estimated renovation total",f"${subtotal*(1+contingency/100):,.2f}")
+elif page=="Tasks":
+    st.title("Task center")
+    st.info("Demo tasks only; no persistent storage or external notifications.")
+    tasks=st.session_state.setdefault("demo_tasks",[])
+    with st.form("demo_task",clear_on_submit=True):
+        name=st.text_input("Task")
+        due=st.date_input("Due date")
+        if st.form_submit_button("Add task") and name.strip():
+            tasks.append({"name":name.strip(),"due":str(due),"done":False})
+    for i,task in enumerate(tasks):
+        task["done"]=st.checkbox(task["name"]+" · "+task["due"],value=task["done"],key=f"demo_task_{i}")
+    st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
 elif page=="Partners":
     st.title("Partners & company contacts")
     st.write(profile["company"])
