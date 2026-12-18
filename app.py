@@ -151,7 +151,7 @@ elif page=="Tasks":
     st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
 elif page=="Vendor Bank":
     vendors=st.session_state.setdefault("demo_vendors",json.loads(Path(__file__).with_name("demo_vendors.json").read_text()))
-    sections=["Vendors","Add vendor","Vendor profile","Compliance","Invoices & payments","Import & Export"]
+    sections=["Vendors","Add vendor","Vendor profile","Compliance","Invoices & payments"]
     requested_section=st.query_params.get("vendor_section","Vendors")
     if requested_section not in sections:
         requested_section="Vendors"
@@ -272,7 +272,10 @@ elif page=="Vendor Bank":
             return "Partially paid" if i["Paid"]>0 else "Unpaid"
         totals=st.columns(4)
         for col,label,value in zip(totals,["Invoiced","Paid","Outstanding","Overdue"],[sum(i["Amount"] for i in invoices),sum(i["Paid"] for i in invoices),sum(i["Outstanding"] for i in invoices),sum(i["Outstanding"] for i in invoices if invoice_status(i)=="Overdue")]):
-            col.metric(label,f"${value:,.2f}")
+            metric_color={"Invoiced":"#3978b6","Paid":"#16803c","Outstanding":"#b77913","Overdue":"#c0392b"}[label]
+            if dark:
+                metric_color={"Invoiced":"#93c5fd","Paid":"#86efac","Outstanding":"#fcd34d","Overdue":"#fca5a5"}[label]
+            col.markdown(f'<div style="border:1px solid {line};border-top:3px solid {metric_color};background:{panel};border-radius:9px;padding:10px 14px"><div style="font-size:12px;color:{fg}">{label}</div><div style="font-size:24px;font-weight:750;color:{metric_color};margin-top:3px">${value:,.2f}</div></div>',unsafe_allow_html=True)
         with st.expander("＋ Register invoice"):
             with st.form("vendor_invoice_create",clear_on_submit=True):
                 left,right=st.columns(2)
@@ -445,19 +448,7 @@ elif page=="Vendor Bank":
                                 st.rerun()
                 if not matches:
                     st.caption("No matching trades.")
-    if section=="Import & Export":
-        import csv
-        import io
-        st.caption("Export fictional session records using the original workbook column names. Imported workbook demo records are included.")
-        headers=["No.","Category","Specialty","Contact/Company Name","Phone","Company / Individual","Email Address","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Status","Source","Who Contacted?","Notes"]
-        out=io.StringIO()
-        writer=csv.DictWriter(out,fieldnames=headers)
-        writer.writeheader()
-        for n,v in enumerate(vendors,1):
-            row={h:v.get(h,"") for h in headers}
-            row.update({"No.":n,"Category":v["Trade"],"Contact/Company Name":v["Vendor"],"Location / Showroom":v.get("Service area","")})
-            writer.writerow({k:("'"+str(val) if str(val).startswith(("=","+","-","@","\\t","\\r")) else val) for k,val in row.items()})
-        st.download_button("Download Excel-compatible CSV",out.getvalue(),file_name="demo_vendor_bank.csv",mime="text/csv")
+
 elif page=="Bidding":
     st.title("Bid comparison")
     st.caption("Demo comparison only. No invitations or contracts are sent.")
