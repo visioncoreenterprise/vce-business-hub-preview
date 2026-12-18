@@ -8,7 +8,8 @@ pages=["Overview","Projects","Deal Calculator","Cost Center","Finance","Banking"
 with st.sidebar:
     st.markdown("## VCE")
     st.caption("BUSINESS HUB")
-    page=st.radio("Workspace",pages,label_visibility="collapsed")
+    icons=dict(zip(pages,["▦","🏠","🧮","🛠","💵","🏦","👥","🚚","⚖","🧾","✉","☑","📅","📁","🤝","✦","⚙","⚙"]))
+    page=st.radio("Workspace",pages,format_func=lambda p:icons[p]+"  "+p,label_visibility="collapsed")
     st.divider()
     dark=st.toggle("Dark appearance")
     st.link_button("Company website",profile["website"])
@@ -21,7 +22,18 @@ st.markdown(f"""<style>
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] {{display:none;}}
 [data-testid="stHeader"] {{background:transparent;}}
 .block-container {{max-width:1440px;padding-top:2rem;}}
-h1,h2,h3,p,label {{color:{fg};}}
+h1,h2,h3 {{color:{fg};}}
+[data-testid="stMain"] [data-baseweb="input"],[data-testid="stMain"] [data-baseweb="select"] > div,[data-testid="stMain"] textarea {{background:{panel}!important;color:{fg}!important;border-color:{line}!important;}}
+[data-testid="stMain"] input,[data-testid="stMain"] textarea,[data-testid="stMain"] [data-baseweb="select"] span {{color:{fg}!important;}}
+[data-testid="stMain"] input::placeholder {{color:#8495ab!important;}}
+[data-testid="stMain"] button[kind="secondary"],[data-testid="stMain"] button[kind="secondaryFormSubmit"] {{background:{panel};color:{fg};border:1px solid {line};}}
+[data-testid="stMain"] button[kind="primary"],[data-testid="stMain"] button[kind="primaryFormSubmit"] {{background:#24517c;color:white;}}
+[data-testid="stAlert"] p,[data-testid="stAlert"] span {{color:inherit!important;}}
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p {{color:{fg};}}
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] > p {{color:{fg};}}
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] > p {{color:inherit!important;}}
+[data-testid="stSidebar"] [role="radio"] > div:first-child {{display:none;}}
+
 [data-testid="stVerticalBlockBorderWrapper"] {{background:{panel};border-radius:14px;}}
 .hero {{background:linear-gradient(120deg,#10233f,#24517c);border-radius:18px;padding:28px;color:white;}}
 .hero p,.hero h2 {{color:white;margin:0;}}
@@ -123,16 +135,79 @@ elif page=="Tasks":
     st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
 elif page=="Vendor Bank":
     st.title("Vendor Bank")
-    st.info("Demo only. Do not enter real contact, tax or banking information.")
+    st.caption("Central vendor directory • Demo workspace — fictional information only")
     vendors=st.session_state.setdefault("demo_vendors",[])
-    with st.form("demo_vendor",clear_on_submit=True):
-        name=st.text_input("Fictional company name")
-        trade=st.selectbox("Trade",["General contractor","Electrical","Plumbing","HVAC","Flooring","Painting","Other"])
-        status=st.selectbox("Status",["Active","Preferred","Inactive"])
-        if st.form_submit_button("Add vendor") and name.strip():
-            vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status})
-    if vendors:
-        st.dataframe(vendors,hide_index=True,use_container_width=True)
+    a,b,c,d=st.columns(4)
+    a.metric("Total vendors",len(vendors))
+    b.metric("Active",sum(v["Status"]=="Active" for v in vendors))
+    c.metric("Preferred",sum(v["Status"]=="Preferred" for v in vendors))
+    d.metric("Outstanding invoices",sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[])))
+    directory,add,details,compliance,payments=st.tabs(["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments"])
+    with directory:
+        q=st.text_input("Search vendors",placeholder="Company or trade")
+        status_filter=st.selectbox("Filter status",["All","Active","Preferred","Inactive","Blacklisted"])
+        matches=[v for v in vendors if q.lower() in (v["Vendor"]+" "+v["Trade"]).lower() and (status_filter=="All" or v["Status"]==status_filter)]
+        if matches:
+            st.dataframe(matches,hide_index=True,use_container_width=True)
+        else:
+            st.caption("No matching vendors. Use Add vendor to create a demo record.")
+    with add:
+        with st.form("demo_vendor",clear_on_submit=True):
+            a,b=st.columns(2)
+            with a:
+                name=st.text_input("Company name (fictional)")
+                trade=st.selectbox("Trade",["General contractor","Electrical","Plumbing","HVAC","Flooring","Painting","Other"])
+                contact=st.text_input("Demo contact name")
+            with b:
+                status=st.selectbox("Status",["Active","Preferred","Inactive","Blacklisted"])
+                area=st.text_input("Service area")
+                notes=st.text_area("Internal notes")
+            if st.form_submit_button("Add vendor",type="primary"):
+                if not name.strip():
+                    st.warning("Enter a company name.")
+                elif any(v["Vendor"].casefold()==name.strip().casefold() for v in vendors):
+                    st.warning("Vendor already exists.")
+                else:
+                    vendors.append({"Vendor":name.strip(),"Trade":trade,"Status":status,"Contact":contact,"Service area":area,"Notes":notes})
+                    st.rerun()
+    with details:
+        if vendors:
+            idx=st.selectbox("Select vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"])
+            v=vendors[idx]
+            st.subheader(v["Vendor"])
+            with st.form("edit_vendor"):
+                new_status=st.selectbox("Status",["Active","Preferred","Inactive","Blacklisted"],index=["Active","Preferred","Inactive","Blacklisted"].index(v["Status"]))
+                new_notes=st.text_area("Internal notes",v.get("Notes",""))
+                rating=st.slider("Internal rating",0,5,v.get("Rating",0))
+                if st.form_submit_button("Save profile"):
+                    v.update({"Status":new_status,"Notes":new_notes,"Rating":rating})
+                    st.rerun()
+            st.write("Trade:",v["Trade"])
+            st.write("Service area:",v.get("Service area",""))
+        else:
+            st.caption("Add a vendor to view its profile.")
+    with compliance:
+        if vendors:
+            idx=st.selectbox("Vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"],key="compliance_vendor")
+            v=vendors[idx]
+            with st.form("vendor_compliance"):
+                insurance=st.selectbox("Insurance status",["Not verified","Verified","Expired"],index=["Not verified","Verified","Expired"].index(v.get("Insurance","Not verified")))
+                license_status=st.selectbox("License status",["Not verified","Verified","Expired","Not applicable"],index=["Not verified","Verified","Expired","Not applicable"].index(v.get("License","Not verified")))
+                w9=st.checkbox("W-9 received (demo)",value=v.get("W9",False))
+                if st.form_submit_button("Save compliance"):
+                    v.update({"Insurance":insurance,"License":license_status,"W9":w9})
+                    st.rerun()
+        else:
+            st.caption("Add a vendor to track compliance.")
+        st.caption("Secure document storage, banking details and expiration alerts are not connected.")
+    with payments:
+        invoices=st.session_state.get("demo_invoices",[])
+        st.metric("Outstanding balance",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
+        if invoices:
+            st.dataframe(invoices,hide_index=True,use_container_width=True)
+        else:
+            st.caption("No demo invoices recorded.")
+        st.caption("Use Invoices to register payments. No money transfers.")
 elif page=="Bidding":
     st.title("Bid comparison")
     st.caption("Demo comparison only. No invitations or contracts are sent.")
