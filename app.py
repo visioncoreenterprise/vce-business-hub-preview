@@ -1,5 +1,6 @@
 """Public UI preview. No live business data."""
 import json
+from html import escape
 from pathlib import Path
 import streamlit as st
 st.set_page_config(page_title="VCE | Business Hub", layout="wide", initial_sidebar_state="expanded")
@@ -236,33 +237,45 @@ elif page=="Vendor Bank":
         st.caption(f"{len(matches)} of {len(requirements)} trade requirements")
         selected=st.session_state.get("selected_trade")
         if selected:
-            with st.container(border=True):
-                heading,close=st.columns([4,1])
-                heading.subheader(selected+" — vendor workspace")
-                if close.button("Close",key="close_trade"):
-                    st.session_state.pop("selected_trade",None)
-                    st.rerun()
-                requirement=next((r for r in requirements if r[1]==selected),None)
-                if requirement:
-                    st.write("Priority:",requirement[0])
-                    st.write("Service requirements:",requirement[2])
-                linked=[v for v in vendors if v["Trade"]==selected]
-                st.metric("Demo contacts",len(linked))
-                if linked:
-                    st.dataframe(linked,hide_index=True,use_container_width=True)
-                else:
-                    st.caption("No demo contacts in this trade. No matching imported contacts.")
+            if st.button("← All trades",key="close_trade"):
+                st.session_state.pop("selected_trade",None)
+                st.rerun()
+            requirement=next((r for r in requirements if r[1]==selected),None)
+            linked=[v for v in vendors if v["Trade"].strip().casefold()==selected.strip().casefold()]
+            scope=escape(requirement[2] if requirement else "")
+            priority_text=escape(requirement[0] if requirement else "")
+            st.markdown(f'<div style="background:linear-gradient(115deg,#10233f,#285b83);padding:24px 30px;border-radius:16px;color:white"><div style="font-size:12px;letter-spacing:2px;color:#c3d9ef">VENDOR BANK / TRADE DIRECTORY</div><div style="font-size:32px;font-weight:700;margin:8px 0">{escape(selected)}</div><div style="color:#dce9f6">{scope}</div><div style="margin-top:18px;font-size:14px">{priority_text} PRIORITY &nbsp; • &nbsp; {len(linked)} VENDORS</div></div>',unsafe_allow_html=True)
+            search=st.text_input("Search this trade",placeholder="Name, specialty, phone or location",key="trade_vendor_search_"+selected)
+            filtered=[v for v in linked if search.casefold() in " ".join(str(v.get(k,"")) for k in ["Vendor","Specialty","Phone","Location / Showroom"]).casefold()]
+            st.caption(f"{len(filtered)} matching vendors")
+            for offset in range(0,len(filtered),2):
+                for col,v in zip(st.columns(2),filtered[offset:offset+2]):
+                    with col:
+                        with st.container(border=True):
+                            name=escape(v["Vendor"])
+                            initials=escape("".join(w[0].upper() for w in v["Vendor"].split()[:2] if w))
+                            specialty=escape(str(v.get("Specialty") or selected))
+                            status=escape(str(v.get("Status") or "New"))
+                            phone=escape(str(v.get("Phone") or "Not recorded"))
+                            location=escape(str(v.get("Location / Showroom") or "Not recorded"))
+                            st.markdown(f'<div style="display:flex;gap:14px;align-items:center"><div style="background:#dce9f6;color:#17385e;border-radius:12px;padding:13px;font-weight:700">{initials}</div><div style="flex:1"><div style="font-weight:700;font-size:18px">{name}</div><div style="font-size:13px;opacity:.75">{specialty}</div></div><div style="font-size:12px;border:1px solid #9eb3c8;border-radius:20px;padding:4px 10px">{status}</div></div><div style="margin-top:18px;font-size:14px">☎ &nbsp;{phone}</div><div style="margin-top:8px;font-size:13px;opacity:.8">⌖ &nbsp;{location}</div>',unsafe_allow_html=True)
+                            with st.expander("View full vendor profile"):
+                                for field in ["Company / Individual","Email Address","Website","Free Estimate?","Licensed In","Quoted Price ($)","Source","Who Contacted?","Notes"]:
+                                    st.write(field+":",v.get(field) or "Not recorded")
+            if not filtered:
+                st.caption("No matching vendors.")
+            with st.expander("＋ Add vendor to "+selected):
                 with st.form("trade_add_"+selected,clear_on_submit=True):
-                    name=st.text_input("Fictional vendor name")
-                    contact=st.text_input("Demo contact")
+                    name=st.text_input("Vendor name")
+                    contact=st.text_input("Phone")
                     quote=st.text_input("Quoted price")
-                    if st.form_submit_button("Add vendor to "+selected):
+                    if st.form_submit_button("Add vendor",type="primary"):
                         if not name.strip():
                             st.warning("Enter a vendor name.")
                         elif any(v["Vendor"].casefold()==name.strip().casefold() and v["Trade"]==selected for v in vendors):
                             st.warning("Vendor already exists in this trade.")
                         else:
-                            vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"Active","Contact":contact,"Quoted Price ($)":quote})
+                            vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"New","Phone":contact,"Quoted Price ($)":quote})
                             st.rerun()
         else:
             for level in ["HIGH","MEDIUM","AS NEEDED"]:
