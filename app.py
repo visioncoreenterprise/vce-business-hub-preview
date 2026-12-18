@@ -306,20 +306,23 @@ elif page=="Vendor Bank":
                             vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"New","Phone":contact,"Quoted Price ($)":quote})
                             st.rerun()
         else:
-            for level in ["HIGH","MEDIUM","AS NEEDED"]:
-                group=[r for r in matches if r[0]==level]
-                if not group:
-                    continue
-                st.markdown("#### "+level.title()+" priority")
-                for offset in range(0,len(group),3):
-                    for col,(_,trade,scope) in zip(st.columns(3),group[offset:offset+3]):
-                        with col:
-                            with st.container(border=True):
-                                if st.button(trade,key="trade_open_"+trade,use_container_width=True):
+            st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:0.35rem}.st-key-trade_catalog button{min-height:36px!important;padding:5px 10px!important;text-align:left;justify-content:flex-start;border-radius:7px!important}.st-key-trade_catalog button p{font-weight:650;font-size:14px}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{align-items:center;gap:0.6rem}</style>',unsafe_allow_html=True)
+            with st.container(key="trade_catalog"):
+                for level in ["HIGH","MEDIUM","AS NEEDED"]:
+                    group=[r for r in matches if r[0]==level]
+                    if not group:
+                        continue
+                    color={"HIGH":"#b45309","MEDIUM":"#2563a0","AS NEEDED":"#64748b"}[level]
+                    st.markdown(f'<div style="border-bottom:1px solid #94a3b855;padding:9px 0 5px;margin-top:10px;display:flex;align-items:center;gap:8px"><span style="background:{color};width:7px;height:7px;border-radius:50%"></span><b style="font-size:13px;letter-spacing:.7px">{level}</b><span style="font-size:11px;opacity:.7">{len(group)} trades</span></div>',unsafe_allow_html=True)
+                    for offset in range(0,len(group),2):
+                        for col,(_,trade,scope) in zip(st.columns(2),group[offset:offset+2]):
+                            with col:
+                                count=sum(v["Trade"].strip().casefold()==trade.strip().casefold() for v in vendors)
+                                if st.button(f"{trade}   ·   {count} vendors   →",key="trade_open_"+trade,use_container_width=True,help=scope):
                                     st.query_params["trade"]=trade
                                     st.rerun()
-                                st.caption(scope)
-                                st.caption(f"{sum(v['Trade']==trade for v in vendors)} demo contacts")
+                if not matches:
+                    st.caption("No matching trades.")
     if section=="Import & Export":
         import csv
         import io
