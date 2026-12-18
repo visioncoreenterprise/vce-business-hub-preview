@@ -136,7 +136,7 @@ elif page=="Tasks":
 elif page=="Vendor Bank":
     st.title("Vendor Bank")
     st.caption("Central vendor directory • Demo workspace — fictional information only")
-    vendors=st.session_state.setdefault("demo_vendors",[])
+    vendors=st.session_state.setdefault("demo_vendors",json.loads(Path(__file__).with_name("demo_vendors.json").read_text()))
     a,b,c,d=st.columns(4)
     a.metric("Total vendors",len(vendors))
     b.metric("Active",sum(v["Status"]=="Active" for v in vendors))
@@ -145,7 +145,7 @@ elif page=="Vendor Bank":
     directory,add,details,compliance,payments, sourcing, transfer=st.tabs(["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"])
     with directory:
         q=st.text_input("Search vendors",placeholder="Company or trade")
-        status_filter=st.selectbox("Filter status",["All","Active","Preferred","Inactive","Blacklisted"])
+        status_filter=st.selectbox("Filter status",["All"]+sorted(set(["Active","Preferred","Inactive","Blacklisted"]+[v["Status"] for v in vendors])))
         matches=[v for v in vendors if q.lower() in (v["Vendor"]+" "+v["Trade"]).lower() and (status_filter=="All" or v["Status"]==status_filter)]
         if matches:
             st.dataframe(matches,hide_index=True,use_container_width=True)
@@ -186,7 +186,8 @@ elif page=="Vendor Bank":
             v=vendors[idx]
             st.subheader(v["Vendor"])
             with st.form("edit_vendor"):
-                new_status=st.selectbox("Status",["Active","Preferred","Inactive","Blacklisted"],index=["Active","Preferred","Inactive","Blacklisted"].index(v["Status"]))
+                statuses=list(dict.fromkeys([v["Status"],"Active","Preferred","Inactive","Blacklisted"]))
+                new_status=st.selectbox("Status",statuses)
                 new_notes=st.text_area("Internal notes",v.get("Notes",""))
                 rating=st.slider("Internal rating",0,5,v.get("Rating",0))
                 if st.form_submit_button("Save profile"):
@@ -220,8 +221,8 @@ elif page=="Vendor Bank":
         st.caption("Use Invoices to register payments. No money transfers.")
     with sourcing:
         st.subheader("Trade sourcing")
-        st.caption("32 trade requirements from the VCE workbook. Private contact counts are not published.")
-        requirements=[["HIGH","Electrician","Licensed electrical work"],["HIGH","Plumber","Licensed plumbing work"],["HIGH","Roofer","Roof repairs / replacement"],["HIGH","Flooring","LVP / hardwood / tile labor"],["HIGH","Drywall","Hang, finish, patch"],["HIGH","Painter","Interior / exterior"],["HIGH","Demolition","Demo and hauling"],["HIGH","Kitchen","Kitchen cabinets…"],["HIGH","Home Inspector","General home inspection"],["HIGH","Title & Settlement","Closing and escrow"],["HIGH","General Contractor","General Contractor"],["HIGH","Insurance","Vacant renovation property"],["HIGH","Cleaning","Post-renovation deep clean"],["HIGH","Appliances","Appliances"],["HIGH","Landscaping","Yard cleanup"],["MEDIUM","Windows & Doors","Install / replace"],["MEDIUM","HVAC","Installation, maintenance"],["MEDIUM","Bathroom","Tile and shower work"],["MEDIUM","Archetictural Designer","Floor Planning and Design"],["MEDIUM","Carpenter","Trim, doors, framing"],["MEDIUM","Handyman","Punch list"],["MEDIUM","Waterproofing","Basement leaks"],["MEDIUM","Gutters","Install and repair"],["MEDIUM","Deck & Fence","Outdoor work"],["AS NEEDED","Structural Engineer","Structural concerns"],["AS NEEDED","Junk Removal","Junk Removal & Demo"],["AS NEEDED","Attorney","Contract review"],["AS NEEDED","Oil Tank","Oil tank services"],["AS NEEDED","Mold","Remediation"],["AS NEEDED","Pest Control","Termite treatment"],["AS NEEDED","Photography","Listing photos"],["AS NEEDED","Staging","Sale presentation"]]
+        st.caption("32 trade requirements from the VCE workbook. Counts reflect imported demo vendors.")
+        requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
         filters=st.columns([2,1])
         query=filters[0].text_input("Find a trade",placeholder="Search trade or service")
         priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"])
@@ -244,7 +245,7 @@ elif page=="Vendor Bank":
                 if linked:
                     st.dataframe(linked,hide_index=True,use_container_width=True)
                 else:
-                    st.caption("No demo contacts in this trade. Private workbook contacts are not connected.")
+                    st.caption("No demo contacts in this trade. No matching imported contacts.")
                 with st.form("trade_add_"+selected,clear_on_submit=True):
                     name=st.text_input("Fictional vendor name")
                     contact=st.text_input("Demo contact")
@@ -273,7 +274,7 @@ elif page=="Vendor Bank":
     with transfer:
         import csv
         import io
-        st.caption("Export fictional session records using the original workbook column names. Real workbook import is reserved for the authenticated workspace.")
+        st.caption("Export fictional session records using the original workbook column names. Imported workbook demo records are included.")
         headers=["No.","Category","Specialty","Contact/Company Name","Phone","Company / Individual","Email Address","Location / Showroom","Website","Free Estimate?","Licensed In","Quoted Price ($)","Status","Source","Who Contacted?","Notes"]
         out=io.StringIO()
         writer=csv.DictWriter(out,fieldnames=headers)
