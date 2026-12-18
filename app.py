@@ -261,13 +261,96 @@ elif page=="Vendor Bank":
         else:
             st.caption("Add a vendor to track compliance.")
     if section=="Invoices & payments":
-        invoices=st.session_state.get("demo_invoices",[])
-        st.metric("Outstanding balance",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
+        from datetime import date
+        invoices=st.session_state.setdefault("demo_invoices",[])
+        st.caption("Demo ledger · Record invoices and payments; no money transfers. Use fictional or redacted documents only.")
+        def invoice_status(i):
+            if i["Outstanding"]<=0:
+                return "Paid"
+            if i.get("Due date") and i["Due date"]<date.today().isoformat():
+                return "Overdue"
+            return "Partially paid" if i["Paid"]>0 else "Unpaid"
+        totals=st.columns(4)
+        for col,label,value in zip(totals,["Invoiced","Paid","Outstanding","Overdue"],[sum(i["Amount"] for i in invoices),sum(i["Paid"] for i in invoices),sum(i["Outstanding"] for i in invoices),sum(i["Outstanding"] for i in invoices if invoice_status(i)=="Overdue")]):
+            col.metric(label,f"${value:,.2f}")
+        with st.expander("＋ Register invoice"):
+            with st.form("vendor_invoice_create",clear_on_submit=True):
+                left,right=st.columns(2)
+                vendor=left.selectbox("Vendor",sorted({v["Vendor"] for v in vendors}))
+                reference=right.text_input("Invoice number")
+                project=left.text_input("Project / property")
+                category=right.text_input("Expense category")
+                issued=left.date_input("Invoice date",value=date.today())
+                due=right.date_input("Due date",value=date.today())
+                amount=left.number_input("Invoice amount ($)",min_value=0.0,step=0.01)
+                attachment=right.file_uploader("Invoice document",type=["pdf","png","jpg","jpeg"])
+                description=st.text_input("Description")
+                if st.form_submit_button("Save invoice",type="primary"):
+                    if not reference.strip() or amount<=0 or due<issued:
+                        st.warning("Enter an invoice number, positive amount and valid dates.")
+                    elif any(i["Vendor"].casefold()==vendor.casefold() and i["Reference"].strip().casefold()==reference.strip().casefold() for i in invoices):
+                        st.warning("Duplicate invoice number for this vendor.")
+                    elif attachment and attachment.size>10*1024*1024:
+                        st.warning("Maximum document size is 10 MB.")
+                    else:
+                        invoices.append({"Vendor":vendor,"Reference":reference.strip(),"Project":project,"Category":category,"Invoice date":issued.isoformat(),"Due date":due.isoformat(),"Description":description,"Amount":round(amount,2),"Paid":0.0,"Outstanding":round(amount,2),"Payments":[],"Document":{"name":attachment.name,"data":attachment.getvalue(),"mime":attachment.type} if attachment else None})
+                        st.rerun()
+        f1,f2=st.columns([2,1])
+        search=f1.text_input("Find invoices",placeholder="Vendor, invoice or property")
+        status=f2.selectbox("Payment status",["All","Unpaid","Partially paid","Paid","Overdue"])
+        matches=[(n,i) for n,i in enumerate(invoices) if search.casefold() in " ".join(str(i.get(k,"")) for k in ["Vendor","Reference","Project"]).casefold() and (status=="All" or invoice_status(i)==status)]
+        for n,i in matches:
+            with st.container(border=True):
+                left,right=st.columns([3,1])
+                left.markdown("**"+escape(i["Vendor"])+"** · "+escape(i["Reference"]))
+                left.caption((i.get("Project") or "No project")+" · "+invoice_status(i)+" · Due "+(i.get("Due date") or "Not recorded"))
+                right.markdown(f'**${i["Outstanding"]:,.2f} due**')
+                right.caption(f'${i["Paid"]:,.2f} / ${i["Amount"]:,.2f} paid')
+                with st.expander("Invoice details / payment history"):
+                    st.write("Category:",i.get("Category") or "Not recorded")
+                    st.write("Description:",i.get("Description") or "Not recorded")
+                    doc=i.get("Document")
+                    if doc:
+                        st.download_button("Download invoice",doc["data"],file_name=doc["name"],mime=doc["mime"],key=f"invoice_doc_{n}")
+                    for pidx,p in enumerate(i.get("Payments",[])):
+                        st.write(f'{p["Date"]} · ${p["Amount"]:,.2f} · {p["Method"]} · {p["Reference"]}')
+                        receipt=p.get("Receipt")
+                        if receipt:
+                            st.download_button("Download receipt",receipt["data"],file_name=receipt["name"],mime=receipt["mime"],key=f"receipt_{n}_{pidx}")
+                    if i["Outstanding"]>0:
+                        with st.form(f"record_vendor_payment_{n}",clear_on_submit=True):
+                            c,d=st.columns(2)
+                            payment=c.number_input("Payment amount ($)",min_value=0.0,max_value=float(i["Outstanding"]),step=0.01)
+                            paid_date=d.date_input("Payment date",value=date.today(),max_value=date.today())
+                            method=c.selectbox("Payment method",["ACH","Check","Credit card","Cash","Wire","Other"])
+                            ref=d.text_input("Payment reference")
+                            receipt=st.file_uploader("Payment receipt",type=["pdf","png","jpg","jpeg"])
+                            if st.form_submit_button("Record payment",type="primary"):
+                                history=i.setdefault("Payments",[])
+                                if payment<=0 or not ref.strip():
+                                    st.warning("Enter a positive payment and reference.")
+                                elif any(p["Reference"].casefold()==ref.strip().casefold() for p in history):
+                                    st.warning("Duplicate payment reference.")
+                                elif receipt and receipt.size>10*1024*1024:
+                                    st.warning("Maximum receipt size is 10 MB.")
+                                else:
+                                    history.append({"Amount":round(payment,2),"Date":paid_date.isoformat(),"Method":method,"Reference":ref.strip(),"Receipt":{"name":receipt.name,"data":receipt.getvalue(),"mime":receipt.type} if receipt else None})
+                                    i["Paid"]=round(i["Paid"]+payment,2)
+                                    i["Outstanding"]=round(i["Amount"]-i["Paid"],2)
+                                    st.rerun()
+        if not matches:
+            st.caption("No matching invoices.")
         if invoices:
-            st.dataframe(invoices,hide_index=True,use_container_width=True)
-        else:
-            st.caption("No demo invoices recorded.")
-        st.caption("Use Invoices to register payments. No money transfers.")
+            import csv,io
+            out=io.StringIO()
+            fields=["Vendor","Reference","Project","Category","Invoice date","Due date","Amount","Paid","Outstanding","Status"]
+            writer=csv.DictWriter(out,fieldnames=fields)
+            writer.writeheader()
+            for i in invoices:
+                row={k:i.get(k,"") for k in fields}
+                row["Status"]=invoice_status(i)
+                writer.writerow({k:("'"+v if isinstance(v,str) and v.startswith(("=","+","-","@")) else v) for k,v in row.items()})
+            st.download_button("Export invoice register",out.getvalue(),file_name="vendor_invoices.csv",mime="text/csv")
     if section=="Vendors":
         requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
         selected=st.query_params.get("trade")
@@ -406,7 +489,7 @@ elif page=="Invoices":
     b.metric("Paid",f"${sum(i['Paid'] for i in invoices):,.2f}")
     c.metric("Outstanding",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
     if invoices:
-        st.dataframe(invoices,hide_index=True,use_container_width=True)
+        st.dataframe([{k:v for k,v in i.items() if k not in ["Document","Payments"]} for i in invoices],hide_index=True,use_container_width=True)
 elif page=="AI Assistant":
     import re
     st.title("VCE AI Assistant")
