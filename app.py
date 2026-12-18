@@ -289,6 +289,7 @@ elif page=="Vendor Bank":
                                 note=note_col.text_input("Quick note",value=v.get("Quick Note",""),placeholder="Affordable, reliable…",max_chars=180,key=note_key)
                                 if save_col.form_submit_button("Save"):
                                     v["Quick Note"]=note.strip()
+                                    st.session_state.setdefault("saved_vendor_notes",{})[str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])]=note.strip()
                                     st.toast("Quick note saved for this session")
                             with st.expander("More details"):
                                 with st.form(note_key+"_profile"):
@@ -390,6 +391,8 @@ elif page=="AI Assistant":
             return {w.rstrip("s") for w in re.findall(r"[a-z]+",str(value).casefold())}
         q=tokens(question)
         categories=sorted({v["Trade"] for v in vendors})
+        aliases={"electrical":"electrician","electric":"electrician","plumbing":"plumber","roofing":"roofer","painting":"painter"}
+        q.update(aliases[w] for w in list(q) if w in aliases)
         matched=[c for c in categories if tokens(c) & q]
         if not matched:
             st.info("Include a trade category, such as electrician, plumber or flooring.")
@@ -399,11 +402,14 @@ elif page=="AI Assistant":
             criteria={"affordable","cheap","budget","inexpensive","economical","reasonable","competitive","low cost"} if affordable else set()
             criteria.update(words & {"reliable","responsive","licensed","preferred","fast","quality"})
             def priority(v):
-                note=(str(v.get("Quick Note",""))+" "+str(v.get("Notes",""))).casefold()
+                key=str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
+                saved=st.session_state.get("saved_vendor_notes",{}).get(key,v.get("Quick Note",""))
+                note=(str(saved)+" "+str(v.get("Notes",""))).casefold()
                 if affordable and re.search(r"\b(not affordable|unaffordable|expensive|overpriced|not cheap)\b",note):
                     return False
                 return any(re.search(r"\b"+re.escape(c)+r"\b",note) for c in criteria)
             primary=[v for v in candidates if priority(v)]
+            st.caption(f"{len(candidates)} vendors found · {len(primary)} priority matches · {sum(bool(v.get('Quick Note')) for v in candidates)} saved quick notes in this session")
             secondary=[v for v in candidates if not priority(v)]
             for label,group in [("Priority matches",primary),("Other vendors in this trade",secondary)]:
                 st.subheader(label)
