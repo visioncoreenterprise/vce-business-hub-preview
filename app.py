@@ -227,6 +227,36 @@ elif page=="Vendor Bank":
         priority=filters[1].selectbox("Priority",["All","HIGH","MEDIUM","AS NEEDED"])
         matches=[r for r in requirements if (priority=="All" or r[0]==priority) and query.casefold() in (r[1]+" "+r[2]).casefold()]
         st.caption(f"{len(matches)} of {len(requirements)} trade requirements")
+        selected=st.session_state.get("selected_trade")
+        if selected:
+            with st.container(border=True):
+                heading,close=st.columns([4,1])
+                heading.subheader(selected+" — vendor workspace")
+                if close.button("Close",key="close_trade"):
+                    st.session_state.pop("selected_trade",None)
+                    st.rerun()
+                requirement=next((r for r in requirements if r[1]==selected),None)
+                if requirement:
+                    st.write("Priority:",requirement[0])
+                    st.write("Service requirements:",requirement[2])
+                linked=[v for v in vendors if v["Trade"]==selected]
+                st.metric("Demo contacts",len(linked))
+                if linked:
+                    st.dataframe(linked,hide_index=True,use_container_width=True)
+                else:
+                    st.caption("No demo contacts in this trade. Private workbook contacts are not connected.")
+                with st.form("trade_add_"+selected,clear_on_submit=True):
+                    name=st.text_input("Fictional vendor name")
+                    contact=st.text_input("Demo contact")
+                    quote=st.text_input("Quoted price")
+                    if st.form_submit_button("Add vendor to "+selected):
+                        if not name.strip():
+                            st.warning("Enter a vendor name.")
+                        elif any(v["Vendor"].casefold()==name.strip().casefold() and v["Trade"]==selected for v in vendors):
+                            st.warning("Vendor already exists in this trade.")
+                        else:
+                            vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"Active","Contact":contact,"Quoted Price ($)":quote})
+                            st.rerun()
         for level in ["HIGH","MEDIUM","AS NEEDED"]:
             group=[r for r in matches if r[0]==level]
             if not group:
@@ -236,9 +266,10 @@ elif page=="Vendor Bank":
                 for col,(_,trade,scope) in zip(st.columns(3),group[offset:offset+3]):
                     with col:
                         with st.container(border=True):
-                            st.markdown("**"+trade+"**")
+                            if st.button(trade,key="trade_open_"+trade,use_container_width=True):
+                                st.session_state["selected_trade"]=trade
                             st.caption(scope)
-                            st.caption("Private contact count unavailable")
+                            st.caption(f"{sum(v['Trade']==trade for v in vendors)} demo contacts")
     with transfer:
         import csv
         import io
