@@ -129,6 +129,10 @@ elif page=="Projects":
             records[index]["Stage"]=stage.strip()
             records[index]["Progress"]=100 if stage=="Closed" else progress
             st.rerun()
+elif page=="Deal Calculator":
+    st.title("Deal Calculator")
+    st.caption("The original calculator is integrated into the authenticated Business Hub. Sign in there to access saved properties and reports.")
+    st.link_button("Open integrated Business Hub", "https://vce-deal-calculator.streamlit.app/",type="primary")
 elif page=="Cost Center":
     st.title("Renovation cost estimator")
     st.caption("Demo estimate • Not connected to the private Cost Center.")
