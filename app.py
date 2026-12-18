@@ -11,6 +11,8 @@ if requested_page not in pages:
     requested_page="Overview"
 def remember_page():
     st.query_params["page"]=st.session_state["workspace_nav"]
+if st.session_state.pop("overview_go_projects",False):
+    st.session_state["workspace_nav"]="Projects"
 with st.sidebar:
     st.markdown("## VCE")
     st.caption("BUSINESS HUB")
@@ -66,50 +68,39 @@ with tools:
     if search:
         st.write(" · ".join(p for p in pages if search.lower() in p.lower()) or "No matching workspace")
 if page=="Overview":
-    st.title("Business overview")
-    st.caption("Executive command center • Public preview • No live data")
-    a,b=st.columns([3,2])
-    with a:
-        period=st.selectbox("Reporting period",["This month","This quarter","This year","All time"])
-    with b:
-        with st.popover("Customize dashboard"):
-            widgets=st.multiselect("Visible sections",["Financial performance","Action center","Project portfolio","Investor overview","Cash flow","AI briefing"],default=["Financial performance","Action center","Project portfolio","Investor overview","Cash flow","AI briefing"])
-    st.markdown("""<div class="hero"><p>BUSINESS POSITION</p><h2>Executive financial overview</h2><div class="hero-grid"><div><small>Available cash</small><strong>—</strong></div><div><small>Net business profit</small><strong>—</strong></div><div><small>Capital invested</small><strong>—</strong></div><div><small>Projected returns</small><strong>—</strong></div></div></div>""",unsafe_allow_html=True)
+    st.title("Project overview")
+    records=st.session_state.get("demo_projects",[])
+    current=[p for p in records if p.get("Stage")!="Closed"]
     left,right=st.columns([2,1])
     with left:
-        if "Financial performance" in widgets:
-            with st.container(border=True):
-                st.subheader("Financial performance")
-                st.caption(period+" • Awaiting verified financial records")
-                st.markdown("""<svg viewBox="0 0 600 155" width="100%" xmlns="http://www.w3.org/2000/svg"><g stroke="#94a3b8" stroke-opacity=".35"><path d="M15 20H585 M15 60H585 M15 100H585 M15 140H585"/></g><text x="300" y="85" text-anchor="middle" fill="#8495ab" font-size="15">No financial series connected</text></svg>""",unsafe_allow_html=True)
-        if "Project portfolio" in widgets:
-            with st.container(border=True):
-                st.subheader("Project portfolio")
-                for col,name in zip(st.columns(3),["Acquisition","Renovation","Sale"]):
-                    col.metric(name,sum(p["Stage"]==name for p in st.session_state.get("demo_projects",[])))
-                st.caption("Demo project counts • Session only")
-        if "Cash flow" in widgets:
-            with st.container(border=True):
-                st.subheader("Cash flow")
-                c,d=st.columns(2)
-                c.metric("Incoming","—")
-                d.metric("Outgoing","—")
+        with st.container(border=True):
+            st.subheader("Current project progress")
+            if current:
+                idx=st.selectbox("Current project",range(len(current)),format_func=lambda i:current[i]["Project"])
+                p=current[idx]
+                progress=p.get("Progress")
+                if progress is None:
+                    st.info("Set the actual completion percentage in Projects to display progress.")
+                else:
+                    progress=max(0,min(100,float(progress)))
+                    st.markdown(f'<div style="display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap;padding:16px"><svg width="230" height="230" viewBox="0 0 120 120"><circle cx="60" cy="60" r="45" fill="none" stroke="#e6a23c" stroke-width="18"/><circle cx="60" cy="60" r="45" fill="none" stroke="#15966b" stroke-width="18" pathLength="100" stroke-dasharray="{progress} 100" transform="rotate(-90 60 60)"/><text x="60" y="59" text-anchor="middle" fill="{fg}" font-size="20" font-weight="700">{progress:g}%</text><text x="60" y="73" text-anchor="middle" fill="{fg}" font-size="7">COMPLETE</text></svg><div><div style="color:#15966b;font-weight:700">● Completed · {progress:g}%</div><div style="color:#b77913;font-weight:700;margin-top:12px">● Remaining · {100-progress:g}%</div></div></div>',unsafe_allow_html=True)
+                st.caption("Current stage: "+p.get("Stage","Not recorded"))
+            else:
+                st.info("No active projects recorded in this preview. Add a project in Projects to display its progress.")
+            if st.button("Manage projects",key="overview_projects"):
+                st.query_params["page"]="Projects"
+                st.session_state["overview_go_projects"]=True
+                st.rerun()
+        with st.container(border=True):
+            st.subheader("Project portfolio")
+            for col,name in zip(st.columns(3),["Acquisition","Renovation","Sale"]):
+                col.metric(name,sum(p.get("Stage")==name for p in current))
     with right:
-        if "Action center" in widgets:
-            with st.container(border=True):
-                st.subheader("Action center")
-                for label in ["Approvals","Upcoming deadlines","Outstanding invoices"]:
-                    st.write(label+"  ·  "+(str(sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[]))) if label=="Outstanding invoices" else "—"))
-                st.caption("Invoice count reflects demo records only.")
-        if "Investor overview" in widgets:
-            with st.container(border=True):
-                st.subheader("Investor overview")
-                st.metric("Contributed capital","—")
-                st.metric("Distributions","—")
-        if "AI briefing" in widgets:
-            with st.container(border=True):
-                st.subheader("Executive briefing")
-                st.caption("Business insights will appear when authorized data and AI are connected.")
+        with st.container(border=True):
+            st.subheader("Action center")
+            st.metric("Open tasks",sum(not t.get("done") for t in st.session_state.get("demo_tasks",[])))
+            st.metric("Outstanding invoices",sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[])))
+    st.caption("Preview project records are session-based; no private project data is connected.")
 elif page=="Projects":
     st.title("Project portfolio")
     st.info("Demo workspace: use fictional information only. Records last for this browser session.")
@@ -118,17 +109,20 @@ elif page=="Projects":
         name=st.text_input("Demo project name")
         stage=st.selectbox("Stage",["Acquisition","Renovation","Sale","Closed"])
         budget=st.number_input("Renovation budget ($)",min_value=0.0,step=1000.0)
+        progress=st.slider("Actual project completion (%)",0,100,0)
         if st.form_submit_button("Add demo project"):
             if name.strip():
-                records.append({"Project":name.strip(),"Stage":stage,"Budget":budget})
+                records.append({"Project":name.strip(),"Stage":stage,"Budget":budget,"Progress":progress})
             else:
                 st.warning("Enter a project name.")
     if records:
         st.dataframe(records,use_container_width=True,hide_index=True)
         index=st.selectbox("Update project",range(len(records)),format_func=lambda i:records[i]["Project"])
         stage=st.selectbox("New stage",["Acquisition","Renovation","Sale","Closed"],key="update_stage")
-        if st.button("Update stage"):
+        progress=st.slider("Actual completion (%)",0,100,int(records[index].get("Progress") or 0),key="progress_"+str(index))
+        if st.button("Update project"):
             records[index]["Stage"]=stage
+            records[index]["Progress"]=100 if stage=="Closed" else progress
             st.rerun()
 elif page=="Cost Center":
     st.title("Renovation cost estimator")
