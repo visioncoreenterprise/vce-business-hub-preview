@@ -93,8 +93,12 @@ if page=="Overview":
                 st.rerun()
         with st.container(border=True):
             st.subheader("Project portfolio")
-            for col,name in zip(st.columns(3),["Acquisition","Renovation","Sale"]):
-                col.metric(name,sum(p.get("Stage")==name for p in current))
+            stage_names=list(dict.fromkeys(p.get("Stage","Unassigned") for p in current))
+            for offset in range(0,len(stage_names),3):
+                for col,name in zip(st.columns(3),stage_names[offset:offset+3]):
+                    col.metric(name,sum(p.get("Stage")==name for p in current))
+            if not stage_names:
+                st.caption("No active project stages yet.")
     with right:
         with st.container(border=True):
             st.subheader("Action center")
@@ -105,23 +109,24 @@ elif page=="Projects":
     st.title("Project portfolio")
     st.info("Demo workspace: use fictional information only. Records last for this browser session.")
     records=st.session_state.setdefault("demo_projects",[])
+    stages=list(dict.fromkeys(["Acquisition","Renovation","Sale","Closed"]+[p["Stage"] for p in records]))
     with st.form("new_demo_project",clear_on_submit=True):
         name=st.text_input("Demo project name")
-        stage=st.selectbox("Stage",["Acquisition","Renovation","Sale","Closed"])
+        stage=st.selectbox("Stage",stages,accept_new_options=True,help="Select an existing stage or type your own and press Enter.")
         budget=st.number_input("Renovation budget ($)",min_value=0.0,step=1000.0)
         progress=st.slider("Actual project completion (%)",0,100,0)
         if st.form_submit_button("Add demo project"):
-            if name.strip():
-                records.append({"Project":name.strip(),"Stage":stage,"Budget":budget,"Progress":progress})
+            if name.strip() and stage and stage.strip():
+                records.append({"Project":name.strip(),"Stage":stage.strip(),"Budget":budget,"Progress":progress})
             else:
                 st.warning("Enter a project name.")
     if records:
         st.dataframe(records,use_container_width=True,hide_index=True)
         index=st.selectbox("Update project",range(len(records)),format_func=lambda i:records[i]["Project"])
-        stage=st.selectbox("New stage",["Acquisition","Renovation","Sale","Closed"],key="update_stage")
+        stage=st.selectbox("New stage",stages,index=stages.index(records[index]["Stage"]),accept_new_options=True,key="update_stage_"+str(index),help="Type any custom stage and press Enter.")
         progress=st.slider("Actual completion (%)",0,100,int(records[index].get("Progress") or 0),key="progress_"+str(index))
-        if st.button("Update project"):
-            records[index]["Stage"]=stage
+        if st.button("Update project") and stage and stage.strip():
+            records[index]["Stage"]=stage.strip()
             records[index]["Progress"]=100 if stage=="Closed" else progress
             st.rerun()
 elif page=="Cost Center":
