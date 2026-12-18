@@ -141,12 +141,12 @@ elif page=="Tasks":
     st.caption(f"{sum(not t['done'] for t in tasks)} open tasks")
 elif page=="Vendor Bank":
     vendors=st.session_state.setdefault("demo_vendors",json.loads(Path(__file__).with_name("demo_vendors.json").read_text()))
-    sections=["Directory","Add vendor","Vendor profile","Compliance","Invoices & payments","Trades to Find","Import & Export"]
-    requested_section=st.query_params.get("vendor_section","Directory")
+    sections=["Vendors","Add vendor","Vendor profile","Compliance","Invoices & payments","Import & Export"]
+    requested_section=st.query_params.get("vendor_section","Vendors")
     if requested_section not in sections:
-        requested_section="Directory"
+        requested_section="Vendors"
     def remember_vendor_section():
-        st.query_params["vendor_section"]=st.session_state["vendor_section_nav"] or "Directory"
+        st.query_params["vendor_section"]=st.session_state["vendor_section_nav"] or "Vendors"
     active=sum(v["Status"]=="Active" for v in vendors)
     preferred=sum(v["Status"]=="Preferred" for v in vendors)
     outstanding=sum(i["Outstanding"]>0 for i in st.session_state.get("demo_invoices",[]))
@@ -155,20 +155,6 @@ elif page=="Vendor Bank":
     if section is None:
         section=requested_section
 
-    if section=="Directory":
-        q=st.text_input("Search vendors",placeholder="Company or trade")
-        status_filter=st.selectbox("Filter status",["All"]+sorted(set(["Active","Preferred","Inactive","Blacklisted"]+[v["Status"] for v in vendors])))
-        matches=[v for v in vendors if q.lower() in (v["Vendor"]+" "+v["Trade"]).lower() and (status_filter=="All" or v["Status"]==status_filter)]
-        if matches:
-            selection=st.dataframe(matches,hide_index=True,use_container_width=True,on_select="rerun",selection_mode="single-row",key="vendor_directory_selection")
-            if selection.selection.rows:
-                vendor=matches[selection.selection.rows[0]]
-                with st.container(border=True):
-                    st.subheader(vendor["Vendor"])
-                    for field in ["Trade","Specialty","Phone","Email Address","Website","Location / Showroom","Free Estimate?","Licensed In","Quoted Price ($)","Status","Source","Who Contacted?","Notes"]:
-                        st.write(field+":",vendor.get(field) or "Not recorded")
-        else:
-            st.caption("No matching vendors. Use Add vendor to create a demo record.")
     if section=="Add vendor":
         with st.form("demo_vendor",clear_on_submit=True):
             a,b=st.columns(2)
@@ -237,7 +223,7 @@ elif page=="Vendor Bank":
         else:
             st.caption("No demo invoices recorded.")
         st.caption("Use Invoices to register payments. No money transfers.")
-    if section=="Trades to Find":
+    if section=="Vendors":
         requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
         selected=st.query_params.get("trade")
         if selected not in [r[1] for r in requirements]:
