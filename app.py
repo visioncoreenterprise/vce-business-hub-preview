@@ -213,18 +213,53 @@ elif page=="Vendor Bank":
             st.caption("Add a vendor to view its profile.")
     if section=="Compliance":
         if vendors:
-            idx=st.selectbox("Vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"],key="compliance_vendor")
+            idx=st.selectbox("Vendor",range(len(vendors)),format_func=lambda i:vendors[i]["Vendor"]+" · "+vendors[i]["Trade"],key="compliance_vendor")
             v=vendors[idx]
-            with st.form("vendor_compliance"):
-                insurance=st.selectbox("Insurance status",["Not verified","Verified","Expired"],index=["Not verified","Verified","Expired"].index(v.get("Insurance","Not verified")))
-                license_status=st.selectbox("License status",["Not verified","Verified","Expired","Not applicable"],index=["Not verified","Verified","Expired","Not applicable"].index(v.get("License","Not verified")))
-                w9=st.checkbox("W-9 received (demo)",value=v.get("W9",False))
-                if st.form_submit_button("Save compliance"):
-                    v.update({"Insurance":insurance,"License":license_status,"W9":w9})
-                    st.rerun()
+            vid=str(v.get("No.") or v["Trade"]+"_"+v["Vendor"])
+            docs=v.setdefault("Compliance documents",{})
+            kinds=["General liability insurance","Workers compensation insurance","W-9","Contractor license","Business license","Other documents"]
+            st.warning("Demo only: upload fictional or redacted documents. Do not upload real W-9s, tax IDs or confidential records. Files are session-only.")
+            st.caption(f"{sum(bool(docs.get(k,{}).get('files')) for k in kinds)} of {len(kinds)} document categories uploaded")
+            for offset in range(0,len(kinds),2):
+                for col,kind in zip(st.columns(2),kinds[offset:offset+2]):
+                    with col:
+                        with st.container(border=True):
+                            record=docs.get(kind,{})
+                            st.markdown("**"+kind+"**")
+                            st.caption(f"{len(record.get('files',[]))} files · "+record.get("status","Not verified"))
+                            with st.expander("Upload / manage documents"):
+                                with st.form("compliance_"+vid+"_"+kind):
+                                    uploads=st.file_uploader("Upload files",type=["pdf","png","jpg","jpeg","docx"],accept_multiple_files=True,key="upload_"+vid+"_"+kind)
+                                    statuses=["Not verified","Verified","Expired","Not applicable"]
+                                    status=st.selectbox("Status",statuses,index=statuses.index(record.get("status","Not verified")))
+                                    expiry=st.date_input("Expiration date",value=record.get("expiry"),key="expiry_"+vid+"_"+kind) if kind not in ["W-9","Other documents"] else None
+                                    if st.form_submit_button("Save documents",type="primary"):
+                                        files=list(record.get("files",[]))
+                                        for f in uploads:
+                                            data=f.getvalue()
+                                            if len(data)>10*1024*1024:
+                                                st.warning(f.name+" exceeds 10 MB and was skipped.")
+                                                continue
+                                            if not any(old["name"]==f.name and old["data"]==data for old in files):
+                                                files.append({"name":f.name,"data":data,"mime":f.type})
+                                        docs[kind]={"files":files,"status":status,"expiry":expiry}
+                                        if kind=="General liability insurance":
+                                            v["Insurance"]=status
+                                        elif kind=="Contractor license":
+                                            v["License"]=status
+                                        elif kind=="W-9":
+                                            v["W9"]=bool(files)
+                                        st.rerun()
+                                for n,f in enumerate(record.get("files",[])):
+                                    download,remove=st.columns([4,1])
+                                    download.download_button(f["name"],f["data"],file_name=f["name"],mime=f["mime"],key=f"dl_{vid}_{kind}_{n}")
+                                    if remove.button("Remove",key=f"rm_{vid}_{kind}_{n}"):
+                                        record["files"].pop(n)
+                                        if kind=="W-9":
+                                            v["W9"]=bool(record["files"])
+                                        st.rerun()
         else:
             st.caption("Add a vendor to track compliance.")
-        st.caption("Secure document storage, banking details and expiration alerts are not connected.")
     if section=="Invoices & payments":
         invoices=st.session_state.get("demo_invoices",[])
         st.metric("Outstanding balance",f"${sum(i['Outstanding'] for i in invoices):,.2f}")
