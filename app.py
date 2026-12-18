@@ -379,19 +379,29 @@ elif page=="Vendor Bank":
             st.download_button("Export invoice register",out.getvalue(),file_name="vendor_invoices.csv",mime="text/csv")
     if section=="Vendors":
         requirements=json.loads(Path(__file__).with_name("demo_trades.json").read_text())
+        def vendor_trade(v):
+            raw=str(v.get("Trade") or "").strip()
+            aliases={"roofing":"Roofer","windows":"Windows & Doors"}
+            return aliases.get(raw.casefold(),raw or "Uncategorized")
+        known={r[1].casefold():r[1] for r in requirements}
+        for v in vendors:
+            category=vendor_trade(v)
+            if category.casefold() not in known:
+                requirements.append(["",category,"Additional vendor category"])
+                known[category.casefold()]=category
         selected=st.query_params.get("trade")
-        if selected not in [r[1] for r in requirements]:
+        if selected not in ["All vendors"]+[r[1] for r in requirements]:
             selected=None
         matches=requirements
         if not selected:
-            query=st.text_input("Find a trade",placeholder="Search 32 trades…",label_visibility="collapsed")
+            query=st.text_input("Find a trade",placeholder="Search trades…",label_visibility="collapsed")
             matches=[r for r in requirements if query.casefold() in (r[1]+" "+r[2]).casefold()]
         if selected:
             if st.button("← All trades",key="close_trade"):
                 st.query_params.pop("trade",None)
                 st.rerun()
             requirement=next((r for r in requirements if r[1]==selected),None)
-            linked=[v for v in vendors if v["Trade"].strip().casefold()==selected.strip().casefold()]
+            linked=[v for v in vendors if selected=="All vendors" or vendor_trade(v).casefold()==selected.casefold()]
             scope=escape(requirement[2] if requirement else "")
             priority_text=escape(requirement[0] if requirement else "")
             st.markdown(f'<div style="background:linear-gradient(115deg,#10233f,#285b83);padding:14px 20px;border-radius:12px;color:white"><div style="font-size:12px;letter-spacing:2px;color:#c3d9ef">VENDOR BANK / TRADE DIRECTORY</div><div style="font-size:23px;font-weight:700;margin:4px 0">{escape(selected)}</div><div style="color:#dce9f6">{scope}</div><div style="margin-top:8px;font-size:12px">{len(linked)} VENDORS</div></div>',unsafe_allow_html=True)
@@ -444,29 +454,30 @@ elif page=="Vendor Bank":
                                         st.rerun()
             if not filtered:
                 st.caption("No matching vendors.")
-            with st.expander("＋ Add vendor to "+selected):
+            with st.expander("＋ Add vendor to "+selected) if selected!="All vendors" else st.container():
                 with st.form("trade_add_"+selected,clear_on_submit=True):
+                    target_trade=st.selectbox("Trade category",[r[1] for r in requirements]) if selected=="All vendors" else selected
                     name=st.text_input("Vendor name")
                     contact=st.text_input("Phone")
                     quote=st.text_input("Quoted price")
                     if st.form_submit_button("Add vendor",type="primary"):
                         if not name.strip():
                             st.warning("Enter a vendor name.")
-                        elif any(v["Vendor"].casefold()==name.strip().casefold() and v["Trade"]==selected for v in vendors):
+                        elif any(v["Vendor"].casefold()==name.strip().casefold() and v["Trade"]==target_trade for v in vendors):
                             st.warning("Vendor already exists in this trade.")
                         else:
-                            vendors.append({"Vendor":name.strip(),"Trade":selected,"Status":"New","Phone":contact,"Quoted Price ($)":quote})
+                            vendors.append({"Vendor":name.strip(),"Trade":target_trade,"Status":"New","Phone":contact,"Quoted Price ($)":quote})
                             st.rerun()
         else:
             trade_icons={"Electrician":":material/electrical_services:","Plumber":":material/plumbing:","Roofer":":material/roofing:","Flooring":":material/grid_on:","Drywall":":material/wallpaper:","Painter":":material/format_paint:","Demolition":":material/construction:","Kitchen":":material/kitchen:","Home Inspector":":material/fact_check:","Title & Settlement":":material/description:","General Contractor":":material/engineering:","Insurance":":material/verified_user:","Cleaning":":material/cleaning_services:","Appliances":":material/local_laundry_service:","Landscaping":":material/yard:","Windows & Doors":":material/window:","HVAC":":material/air:","Bathroom":":material/bathtub:","Archetictural Designer":":material/architecture:","Carpenter":":material/handyman:","Handyman":":material/build:","Waterproofing":":material/water_drop:","Gutters":":material/water:","Deck & Fence":":material/fence:","Structural Engineer":":material/engineering:","Junk Removal":":material/delete:","Attorney":":material/gavel:","Oil Tank":":material/propane_tank:","Mold":":material/science:","Pest Control":":material/pest_control:","Photography":":material/photo_camera:","Staging":":material/chair:"}
             st.markdown('<style>.st-key-trade_catalog [data-testid="stVerticalBlock"]{gap:.45rem}.st-key-trade_catalog button{min-height:88px!important;border-radius:12px!important;background:linear-gradient(145deg,#ffffff,#edf4fc)!important;color:#17385e!important;border:1px solid #d4e1ef!important;box-shadow:0 2px 5px #10233f0b;transition:all .15s}.st-key-trade_catalog button:hover{border-color:#3978b6!important;box-shadow:0 4px 12px #17385e22}.st-key-trade_catalog button p{color:#17385e!important;font-weight:650;font-size:13px;white-space:pre-line;text-align:center}.st-key-trade_catalog button [data-testid="stIconMaterial"]{font-size:26px!important;color:#245b8c!important}.st-key-trade_catalog button>div{flex-direction:column!important;gap:4px!important}.st-key-trade_catalog [data-testid="stHorizontalBlock"]{gap:.6rem}</style>',unsafe_allow_html=True)
             with st.container(key="trade_catalog"):
-                group=sorted(matches,key=lambda r:r[1].casefold())
+                group=[["","All vendors","Complete searchable directory"]]+sorted(matches,key=lambda r:r[1].casefold())
                 for offset in range(0,len(group),4):
                     for col,(_,trade,scope) in zip(st.columns(4),group[offset:offset+4]):
                         with col:
-                            count=sum(v["Trade"].strip().casefold()==trade.strip().casefold() for v in vendors)
-                            if st.button(f"{trade}  ·  {count}",icon=trade_icons.get(trade,":material/handyman:"),key="trade_open_"+trade,use_container_width=True,help=scope):
+                            count=sum(trade=="All vendors" or vendor_trade(v).casefold()==trade.casefold() for v in vendors)
+                            if st.button(f"{trade}  ·  {count}",icon=trade_icons.get(trade,":material/groups:" if trade=="All vendors" else ":material/handyman:"),key="trade_open_"+trade,use_container_width=True,help=scope):
                                 st.query_params["trade"]=trade
                                 st.rerun()
                 if not matches:
